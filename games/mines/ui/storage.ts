@@ -52,6 +52,8 @@ export interface Settings {
   /** Flags without a mine shown at once. */
   wrongFlags: boolean;
   time: boolean;
+  /** Sound (decision of 28.11): off by default (rule 6). */
+  sound: boolean;
   vibration: boolean;
   big: boolean;
   leftHand: boolean;
@@ -66,6 +68,7 @@ export const DEFAULT_SETTINGS: Settings = {
   chord: true,
   wrongFlags: false,
   time: false,
+  sound: false,
   vibration: false,
   big: false,
   leftHand: false,
@@ -88,6 +91,7 @@ export function loadSettings(): Settings {
     chord: flag(s.chord, d.chord),
     wrongFlags: flag(s.wrongFlags, d.wrongFlags),
     time: flag(s.time, d.time),
+    sound: flag(s.sound, d.sound),
     vibration: flag(s.vibration, d.vibration),
     big: flag(s.big, d.big),
     leftHand: flag(s.leftHand, d.leftHand),

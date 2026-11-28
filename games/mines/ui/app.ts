@@ -4,6 +4,7 @@
 import { localDateKey, streak } from '../../../shared/core/dates.ts';
 import type { ShareText } from '../../../shared/ui/copy.ts';
 import { h } from '../../../shared/ui/dom.ts';
+import { createSounds } from '../../../shared/ui/sound.ts';
 import { offerUpdates } from '../../../shared/ui/update-view.ts';
 import { KINDS, LEVELS, MINES, type Kind, type Level, type LevelRule } from '../config.ts';
 import { ruleOf, type CustomSize } from '../core/custom.ts';
@@ -162,6 +163,9 @@ export function startApp(root: HTMLElement): void {
   }
 
   const t = () => d.themes[settings.field];
+
+  /** The sounds (decision of 28.11): a cell opened or a flag, a mine, the field cleared — while switched on. */
+  const sounds = createSounds(() => settings.sound);
 
   // ---------- screens ----------
   function screenOf(route: string): Screen {
@@ -487,6 +491,15 @@ export function startApp(root: HTMLElement): void {
     render();
   }
 
+  /**
+   * A move of the player (not starting over, nor taking a mine back) with its one sound (decision of 28.11): a mine;
+   * the field cleared; else a soft knock — the cells opened (however many one touch opens) or a flag put or taken off.
+   */
+  function move(next: MinesPlay): void {
+    if (game && open && next !== game) sounds.play(next.boom !== null ? 'refuse' : next.done ? 'win' : 'tap');
+    commit(next);
+  }
+
   function say(text: string): void {
     message = text;
     hint = null;
@@ -501,7 +514,7 @@ export function startApp(root: HTMLElement): void {
     const forGame = game;
     make(ruleNow(open.level), game.seed, cell, (field) => {
       if (game !== forGame) return;
-      commit(withField(forGame, field));
+      move(withField(forGame, field));
     });
     render();
   }
@@ -511,7 +524,7 @@ export function startApp(root: HTMLElement): void {
     if (!game || !settings.chord) return;
     const next = openAround(game, cell);
     if (next !== game) {
-      commit(next);
+      move(next);
       return;
     }
     const a = aroundNumber(game, cell);
@@ -529,8 +542,8 @@ export function startApp(root: HTMLElement): void {
       aroundOf(cell);
       return;
     }
-    if (what === 'flag') commit(toggleFlag(game, cell));
-    else if (state === CLOSED_CELL) commit(openCell(game, cell));
+    if (what === 'flag') move(toggleFlag(game, cell));
+    else if (state === CLOSED_CELL) move(openCell(game, cell));
   }
 
   function onTap(cell: number): void {
@@ -602,7 +615,7 @@ export function startApp(root: HTMLElement): void {
     if (!game || !open || making || !playing(game)) return;
     // A second press does what the hint shows.
     if (hint && hintFor === game && hint.kind !== 'choose') {
-      commit(applyHint(game, hint));
+      move(applyHint(game, hint));
       return;
     }
     const found = findHint(game);
@@ -683,8 +696,11 @@ export function startApp(root: HTMLElement): void {
           openMenu();
         },
         set(patch) {
+          const soundOn = patch.sound === true && !settings.sound;
           settings = { ...settings, ...patch };
           store.saveSettings(settings);
+          // switched on by a touch: the sound wakes, and a soft knock says it is on
+          if (soundOn) sounds.switchedOn();
           redraw();
         },
         clearProgress() {
