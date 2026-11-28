@@ -106,6 +106,7 @@
     "dim": "Shade the blocked tiles",
     "pairs": "Show how many pairs can be taken",
     "time": "Show the time",
+    "sound": "Sound",
     "shuffles": "Shuffles per layout",
     "shufflesAny": "No limit",
     "shufflesNone": "None",
