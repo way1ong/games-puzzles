@@ -5,6 +5,7 @@
 import { localDateKey, streak } from '../../../shared/core/dates.ts';
 import type { ShareText } from '../../../shared/ui/copy.ts';
 import { h } from '../../../shared/ui/dom.ts';
+import { createSounds } from '../../../shared/ui/sound.ts';
 import { offerUpdates } from '../../../shared/ui/update-view.ts';
 import { pictureSvg } from '../art/picture.ts';
 import { pieceSvg } from '../art/pieces.ts';
@@ -173,6 +174,9 @@ export function startApp(root: HTMLElement): void {
   function vibrate(): void {
     if (settings.vibration && 'vibrate' in navigator) navigator.vibrate(JIGSAW.vibrateMs);
   }
+
+  /** The sounds (decision of 28.11), while switched on: a piece put in its place, not here, the puzzle done. */
+  const sounds = createSounds(() => settings.sound);
 
   // ---------- screens ----------
   function show(): void {
@@ -430,6 +434,9 @@ export function startApp(root: HTMLElement): void {
 
   /** A piece went into its place: the hint shown is forgotten, then the end or a redraw. */
   function placed(next: JigsawPlay): void {
+    // a soft knock; then, once it has run, the win
+    const moving = sounds.play('tap');
+    if (next.done) sounds.play('win', {}, moving);
     game = next;
     taken = null;
     hint = null;
@@ -450,6 +457,7 @@ export function startApp(root: HTMLElement): void {
    * the game says which.
    */
   function notHere(turned = false): void {
+    sounds.play('refuse');
     armedNew = false;
     message = turned ? d.game.turnFirst : d.game.notHere;
     announce(message);
@@ -694,8 +702,11 @@ export function startApp(root: HTMLElement): void {
           openMenu();
         },
         set(patch) {
+          const soundOn = patch.sound === true && !settings.sound;
           settings = { ...settings, ...patch };
           store.saveSettings(settings);
+          // switched on by a touch: the sound wakes, and a soft knock says it is on
+          if (soundOn) sounds.switchedOn();
           redraw();
         },
         clearProgress() {

@@ -1,6 +1,6 @@
 // Menu (docs/jigsaw/SPEC.md, "Налаштування"): language; the pale picture on the board (decision of 28.11: on, a
-// switch here), the time, vibration; the look; installing; clearing progress; statistics of each size; about the game
-// and the "Made by way1ong" line.
+// switch here), the time, sound (28.11), vibration; the look; installing; clearing progress; statistics of each size;
+// about the game and the "Made by way1ong" line.
 import { h } from '../../../shared/ui/dom.ts';
 import { install, installWay } from '../../../shared/ui/install.ts';
 import { updateLine } from '../../../shared/ui/update-view.ts';
@@ -70,6 +70,7 @@ export function createMenuDialog(): { el: HTMLDialogElement; open(content: MenuC
         toggle(s.turning, settings.turning, (on) => actions.set({ turning: on })),
         h('p', { class: 'dialog__note' }, s.turningNote),
         toggle(s.time, settings.time, (on) => actions.set({ time: on })),
+        toggle(s.sound, settings.sound, (on) => actions.set({ sound: on })),
         canVibrate() ? toggle(s.vibration, settings.vibration, (on) => actions.set({ vibration: on })) : null,
       ];
       const look = [
