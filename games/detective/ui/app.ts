@@ -2,6 +2,7 @@
 // stage and turns touches and presses into moves. The rules themselves are in ../core (pure functions).
 import { localDateKey, streak } from '../../../shared/core/dates.ts';
 import { h } from '../../../shared/ui/dom.ts';
+import { createSounds } from '../../../shared/ui/sound.ts';
 import { offerUpdates } from '../../../shared/ui/update-view.ts';
 import { DETECTIVE } from '../config.ts';
 import { STORIES, STORY_IDS, type CaseDef, type StoryId, type Time } from '../core/cases.ts';
@@ -68,6 +69,12 @@ export function startApp(root: HTMLElement): void {
   const say = (text: string) => {
     status.textContent = text;
   };
+
+  /**
+   * The sounds (decision of 28.11), one for a move, while switched on: a thing found, a piece of evidence found, a
+   * person named who did not do it or a reason that does not hold, the case solved.
+   */
+  const sounds = createSounds(() => settings.sound);
 
   const dateText = (dateKey: string) => new Intl.DateTimeFormat(lang, { day: 'numeric', month: 'long' }).format(new Date(`${dateKey}T12:00:00`));
 
@@ -238,9 +245,12 @@ export function startApp(root: HTMLElement): void {
     save();
     const { thing } = result.found;
     room.remove(thing);
+    const evidence = isEvidence(def, thing);
+    // a piece of evidence rings, any other thing knocks; the last thing of a free search ends it with a tune
+    sounds.play(progress.stage === 'solved' ? 'win' : evidence ? 'success' : 'tap');
     const name = d.things[thing];
     const left = def.things.length - progress.found.length;
-    const what = isEvidence(def, thing) ? fmt(d.announce.clue, { thing: name, where: whereFound(d, def, thing) }) : fmt(d.announce.found, { thing: name });
+    const what = evidence ? fmt(d.announce.clue, { thing: name, where: whereFound(d, def, thing) }) : fmt(d.announce.found, { thing: name });
     if (progress.stage === 'solved') {
       // free search: the last thing ends it
       show();
@@ -296,6 +306,8 @@ export function startApp(root: HTMLElement): void {
           save();
           const text = rulingText(d, lang, def, i, picked, result.check);
           if (!result.check.excludes) {
+            // the reason does not hold: the card says why
+            sounds.play('refuse');
             openPerson(i, text, picked);
             return;
           }
@@ -316,11 +328,14 @@ export function startApp(root: HTMLElement): void {
           progress = verdict.progress;
           save();
           if (verdict.correct) {
+            sounds.play('win');
             if (def.kind === 'daily') store.saveDay(today, { tries: tries(progress), hints: progress.hints });
             personDialog.el.close();
             show();
             return;
           }
+          // not this person: the card says which piece of evidence does not fit
+          sounds.play('refuse');
           show(false);
           const name = d.people[suspect.person].name;
           openPerson(i, verdict.mismatch ? fmt(d.suspects.wrong, { name, clue: d.things[verdict.mismatch] }) : '');
@@ -395,6 +410,13 @@ export function startApp(root: HTMLElement): void {
         store.saveSettings(settings);
         document.documentElement.classList.toggle('big', on);
         room?.setBig(on);
+      },
+      setSound(on) {
+        const soundOn = on && !settings.sound;
+        settings = { ...settings, sound: on };
+        store.saveSettings(settings);
+        // switched on by a touch: the sound wakes, and a soft knock says it is on
+        if (soundOn) sounds.switchedOn();
       },
       clearProgress() {
         store.clearAll();
