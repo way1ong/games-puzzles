@@ -3,6 +3,7 @@
 // ../core (pure functions).
 import { localDateKey, streak } from '../../../shared/core/dates.ts';
 import { h } from '../../../shared/ui/dom.ts';
+import { createSounds } from '../../../shared/ui/sound.ts';
 import { offerUpdates } from '../../../shared/ui/update-view.ts';
 import type { ShareText } from '../../../shared/ui/copy.ts';
 import { LEVELS, SUDOKU, type Level } from '../config.ts';
@@ -40,7 +41,6 @@ import { keepReady, makeSoon, randomSeed } from './maker.ts';
 import { createMenuDialog } from './menu-dialog.ts';
 import { createPadView } from './pad-view.ts';
 import { closeRoute, currentRoute, openRoute, watchRoute } from './route.ts';
-import { playSound, type SoundKind } from './sound.ts';
 import * as store from './storage.ts';
 import type { Settings, Slot } from './storage.ts';
 import { clockText } from './time.ts';
@@ -179,10 +179,15 @@ export function startApp(root: HTMLElement): void {
     live.textContent = text;
   }
 
-  function feedback(kind: SoundKind): void {
-    if (settings.sound) playSound(kind);
+  function vibrate(kind: keyof typeof BUZZ): void {
     if (settings.vibration && 'vibrate' in navigator) navigator.vibrate(BUZZ[kind] as number | number[]);
   }
+
+  /**
+   * The sounds (decision of 28.11): a digit or a note put in or taken out, a row, column or box done, a digit the
+   * game tells is wrong or a move it refuses, solved — while switched on.
+   */
+  const sounds = createSounds(() => settings.sound);
 
   // ---------- screens ----------
   function show(): void {
@@ -318,6 +323,12 @@ export function startApp(root: HTMLElement): void {
     return new Set();
   }
 
+  /**
+   * Whether the game tells the player that the digit just placed is wrong: the error check marks it, or it filled the
+   * last empty cell and mistakes are left ("full with mistakes"). With the check off a wrong digit is not told.
+   */
+  const toldWrong = (g: Game, cell: number): boolean => badCells(g).has(cell) || (isFull(g) && !g.solved);
+
   /** The cell's name: where it is and what it shows (a hint may show candidates in place of the notes). */
   function cellLabel(g: Game, bad: Set<number>, shown: ReadonlyMap<number, number> | null, cell: number): string {
     const { row, col } = cellName(cell);
@@ -434,13 +445,15 @@ export function startApp(root: HTMLElement): void {
     }
     if (cell !== null && game.digits[cell] && game.digits[cell] !== before.digits[cell]) {
       const units = finishedUnits(before, game, cell);
+      // a digit the game tells is wrong: "not so", even where it closes a row; a row, column or box done: the bell
+      sounds.play(toldWrong(game, cell) ? 'refuse' : units.length ? 'success' : 'tap');
       if (units.length) {
-        feedback('unit');
+        vibrate('unit');
         if (!reducedMotion()) board.flash(units.flatMap((u) => UNITS[u]!.cells));
         const names = units.map((u) => fmt(d.place[UNITS[u]!.kind], { n: UNITS[u]!.index + 1 }));
         announce(fmt(d.game.placedDone, { number: game.digits[cell]!, ...cellName(cell), place: new Intl.ListFormat(lang).format(names) }));
-      } else feedback('place');
-    }
+      } else vibrate('place');
+    } else sounds.play('tap'); // a note, a digit taken out, undo, redo, the notes filled in
     render();
   }
 
@@ -488,14 +501,20 @@ export function startApp(root: HTMLElement): void {
   function takeBack(): void {
     if (!game) return;
     const next = undo(game);
-    if (next === game) announce(d.game.nothingToUndo);
+    if (next === game) {
+      announce(d.game.nothingToUndo);
+      sounds.play('refuse');
+    }
     commit(next, null);
   }
 
   function putBack(): void {
     if (!game) return;
     const next = redo(game);
-    if (next === game) announce(d.game.nothingToRedo);
+    if (next === game) {
+      announce(d.game.nothingToRedo);
+      sounds.play('refuse');
+    }
     commit(next, null);
   }
 
@@ -556,7 +575,8 @@ export function startApp(root: HTMLElement): void {
     const s = slot;
     store.saveStats(recordSolved(store.loadStats(), g));
     if (s.daily) store.saveDayResult(today, s.level, { hints: g.hints, ms: g.ms });
-    feedback('solved');
+    vibrate('solved');
+    sounds.play('win');
     // The solved board without the chosen cell and its highlights.
     selected = null;
     held = null;
@@ -619,8 +639,11 @@ export function startApp(root: HTMLElement): void {
           openMenu();
         },
         set(patch) {
+          const soundOn = patch.sound === true && !settings.sound;
           settings = { ...settings, ...patch };
           store.saveSettings(settings);
+          // switched on by a touch: the sound wakes, and a soft knock says it is on
+          if (soundOn) sounds.switchedOn();
           if (patch.input) held = null;
           redraw();
         },
