@@ -13,6 +13,8 @@ const VOLUME = 0.8;
 const NOISE_BOOST = 2.5;
 /** A part ends this long after its curve, so its last value is reached before it stops, seconds. */
 const TAIL = 0.02;
+/** The events that count as the player's touch, after which a browser lets a page start sound (the HTML standard). */
+const WAKE_ON = ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown'] as const;
 
 type AudioContextClass = typeof AudioContext;
 
@@ -111,11 +113,15 @@ export interface Sounds {
 
 /** The sounds of a game; `on` — whether the player has them on now. */
 export function createSounds(on: () => boolean): Sounds {
-  // a touch wakes the audio, so a sound that follows a moment later (a win after the cards fly) plays too
+  // a touch wakes the audio, so a sound that follows a moment later (a win after the cards fly) plays too. A finger's
+  // press is not yet a touch to the browser (only its lifting is; a mouse's press is): audio set up at a finger's press
+  // — a cell filled as the finger comes down — may stay asleep on an iPhone, so it wakes again when the finger lifts.
   const wake = () => {
     if (on() && ctx) audio();
   };
-  if (typeof document !== 'undefined') document.addEventListener('pointerdown', wake, { capture: true, passive: true });
+  if (typeof document !== 'undefined') {
+    for (const type of WAKE_ON) document.addEventListener(type, wake, { capture: true, passive: true });
+  }
   return {
     play(name, options = {}, delay = 0) {
       if (!on()) return 0;
