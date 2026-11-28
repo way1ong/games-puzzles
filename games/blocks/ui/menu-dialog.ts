@@ -1,5 +1,5 @@
-// Menu: language, the game's look (drawn or simple), large board, vibration, installing, clear progress, about the game
-// and the "Made by way1ong" line.
+// Menu: language, the game's look (drawn or simple), large board, sound (28.11), vibration, installing, clear progress,
+// about the game and the "Made by way1ong" line.
 import { BLOCKS } from '../config.ts';
 import { h } from '../../../shared/ui/dom.ts';
 import { updateLine } from '../../../shared/ui/update-view.ts';
@@ -19,6 +19,7 @@ export interface MenuActions {
   setLang(lang: string): void;
   setLook(look: Look): void;
   setBig(on: boolean): void;
+  setSound(on: boolean): void;
   setVibration(on: boolean): void;
   clearProgress(): void;
 }
@@ -99,6 +100,7 @@ export function createMenuDialog(): { el: HTMLDialogElement; open(d: Dict, lang:
           h('p', { class: 'dialog__label' }, d.settings.style),
           looks,
           toggle(d.settings.big, settings.big, actions.setBig),
+          toggle(d.settings.sound, settings.sound, actions.setSound),
           canVibrate() ? toggle(d.settings.vibration, settings.vibration, actions.setVibration) : null,
           installPart,
           reset,

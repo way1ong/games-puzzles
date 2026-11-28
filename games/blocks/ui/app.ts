@@ -10,6 +10,7 @@ import type { Cells } from '../core/shapes.ts';
 import { createBoardView, type BoardView, type Preview } from './board-view.ts';
 import { copyControl, type ShareText } from '../../../shared/ui/copy.ts';
 import { h } from '../../../shared/ui/dom.ts';
+import { createSounds } from '../../../shared/ui/sound.ts';
 import { attachDrag } from './drag.ts';
 import { createEndDialog } from './end-dialog.ts';
 import { dict, fmt, num, pickLang, plural, type Dict } from './i18n.ts';
@@ -302,6 +303,9 @@ export function startApp(root: HTMLElement): void {
     if (settings.vibration && 'vibrate' in navigator) navigator.vibrate(pattern);
   }
 
+  /** The sounds (decision of 28.11): a piece placed, lines cleared, a piece that does not fit — while switched on. */
+  const sounds = createSounds(() => settings.sound);
+
   function clearChoice(): void {
     selected = null;
     target = null;
@@ -312,6 +316,7 @@ export function startApp(root: HTMLElement): void {
     const move = placePiece(game, slot, row, col);
     if (!move) {
       announce(d.announce.cannot);
+      sounds.play('refuse');
       return;
     }
     const focusWasInTray = slots.some((s) => s.grab === document.activeElement);
@@ -326,6 +331,8 @@ export function startApp(root: HTMLElement): void {
     if (lines > 0) parts.push(plural(lang, lines, d.announce.lines, { lines: num(lang, lines) }));
     announce(parts.join('. '));
     vibrate(lines > 0 ? [20, 40, 20] : 12);
+    // a knock, or the bell when lines go (the end of a game has no sound of its own)
+    sounds.play(lines > 0 ? 'success' : 'tap');
     if (lines > 0 && !reducedMotion()) {
       flash = new Set<number>();
       for (const r of move.rows) for (let c = 0; c < game.size; c++) flash.add(r * game.size + c);
@@ -558,7 +565,10 @@ export function startApp(root: HTMLElement): void {
       const cc = col + c;
       return rr >= 0 && cc >= 0 && rr < game.size && cc < game.size;
     });
-    if (overBoard) announce(d.announce.cannot);
+    if (overBoard) {
+      announce(d.announce.cannot);
+      sounds.play('refuse');
+    }
   }
 
   function endDrag(): void {
@@ -590,6 +600,13 @@ export function startApp(root: HTMLElement): void {
         store.saveSettings(settings);
         document.documentElement.classList.toggle('big', on);
         render();
+      },
+      setSound(on) {
+        const soundOn = on && !settings.sound;
+        settings = { ...settings, sound: on };
+        store.saveSettings(settings);
+        // switched on by a touch: the sound wakes, and a soft knock says it is on
+        if (soundOn) sounds.switchedOn();
       },
       setVibration(on) {
         settings = { ...settings, vibration: on };

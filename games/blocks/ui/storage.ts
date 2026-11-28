@@ -28,6 +28,8 @@ export type Look = 'drawn' | 'simple';
 export interface Settings {
   lang: string | null;
   big: boolean;
+  /** Sound (decision of 28.11): off by default (rule 6). */
+  sound: boolean;
   vibration: boolean;
   look: Look;
 }
@@ -37,6 +39,7 @@ export function loadSettings(): Settings {
   return {
     lang: typeof s.lang === 'string' ? s.lang : null,
     big: s.big === true,
+    sound: s.sound === true,
     vibration: s.vibration === true,
     look: s.look === 'drawn' ? 'drawn' : 'simple',
   };
