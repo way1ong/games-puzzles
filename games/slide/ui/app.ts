@@ -5,6 +5,7 @@
 import { localDateKey, streak } from '../../../shared/core/dates.ts';
 import type { ShareText } from '../../../shared/ui/copy.ts';
 import { h } from '../../../shared/ui/dom.ts';
+import { createSounds } from '../../../shared/ui/sound.ts';
 import { offerUpdates } from '../../../shared/ui/update-view.ts';
 import { dailyPictureCount, PICTURES, pictureUrl } from '../art/pictures.ts';
 import { DIFFICULTIES, FIFTEEN_KINDS, SLIDE, type Difficulty, type FifteenKind, type PoolWays, type Theme } from '../config.ts';
@@ -167,6 +168,9 @@ export function startApp(root: HTMLElement): void {
   function vibrate(): void {
     if (settings.vibration && 'vibrate' in navigator) navigator.vibrate(SLIDE.vibrateMs);
   }
+
+  /** The sounds (decision of 28.11), while switched on: a move (a tile, a piece), not allowed, solved. */
+  const sounds = createSounds(() => settings.sound);
 
   // ---------- screens ----------
   function show(): void {
@@ -440,6 +444,9 @@ export function startApp(root: HTMLElement): void {
 
   /** After a move: forget the hint shown (its way is kept while the player follows it), then the end or a redraw. */
   function moved(next: SlidePlay): void {
+    // a soft knock; then, once it has run, the win
+    const moving = sounds.play('tap');
+    if (next.done) sounds.play('win', {}, moving);
     game = next;
     hint = null;
     hintFor = null;
@@ -459,6 +466,7 @@ export function startApp(root: HTMLElement): void {
     if (!game || game.mode !== 'fifteen' || game.done) return;
     const next = slideTile(game, cell);
     if (!next) {
+      sounds.play('refuse');
       armedAgain = false;
       message = d.game.notInLine;
       announce(message);
@@ -493,6 +501,7 @@ export function startApp(root: HTMLElement): void {
 
   function onStuck(): void {
     if (!game || game.done) return;
+    sounds.play('refuse');
     taken = null;
     message = game.mode === 'box' ? d.game.cannotMoveBox : d.game.cannotMove;
     announce(message);
@@ -503,8 +512,11 @@ export function startApp(root: HTMLElement): void {
     if (!game || game.done) return;
     armedAgain = false;
     const next = undo(game);
-    if (!next) message = d.game.nothingToUndo;
-    else {
+    if (!next) {
+      message = d.game.nothingToUndo;
+      sounds.play('refuse');
+    } else {
+      sounds.play('tap');
       game = next;
       hint = null;
       hintFor = null;
@@ -573,6 +585,7 @@ export function startApp(root: HTMLElement): void {
     const next = startAgain(game);
     armedAgain = false;
     if (!next) return;
+    sounds.play('tap');
     game = next;
     clearTurn();
     message = d.game.again;
@@ -691,8 +704,11 @@ export function startApp(root: HTMLElement): void {
           openMenu();
         },
         set(patch) {
+          const soundOn = patch.sound === true && !settings.sound;
           settings = { ...settings, ...patch };
           store.saveSettings(settings);
+          // switched on by a touch: the sound wakes, and a soft knock says it is on
+          if (soundOn) sounds.switchedOn();
           if (patch.faces && game?.mode === 'fifteen' && hint && 'tile' in hint) message = tileHint(hint.tile, settings.faces, d);
           redraw();
         },

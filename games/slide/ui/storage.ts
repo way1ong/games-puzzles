@@ -49,6 +49,8 @@ export interface Settings {
   /** "The chest": Hard no longer than SLIDE.box.hardCap moves (decision of 28.11: «зроби опційно»; off). */
   boxShort: boolean;
   time: boolean;
+  /** Sound (decision of 28.11): off by default (rule 6). */
+  sound: boolean;
   vibration: boolean;
   big: boolean;
   leftHand: boolean;
@@ -61,6 +63,7 @@ export const DEFAULT_SETTINGS: Settings = {
   unblockTheme: 'random',
   boxShort: false,
   time: false,
+  sound: false,
   vibration: false,
   big: false,
   leftHand: false,
@@ -82,6 +85,7 @@ export function loadSettings(): Settings {
     unblockTheme: oneOf(s.unblockTheme, THEME_CHOICES, d.unblockTheme),
     boxShort: flag(s.boxShort, d.boxShort),
     time: flag(s.time, d.time),
+    sound: flag(s.sound, d.sound),
     vibration: flag(s.vibration, d.vibration),
     big: flag(s.big, d.big),
     leftHand: flag(s.leftHand, d.leftHand),

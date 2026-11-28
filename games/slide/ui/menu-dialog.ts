@@ -1,6 +1,6 @@
 // Menu (docs/slide/SPEC.md, "Налаштування"): language; the fifteen's tiles — numbers, picture, or both (decision of
-// 27.11: both in the menu); the time, vibration; the look; installing; clearing progress; statistics of every mode;
-// about the game and the "Made by way1ong" line.
+// 27.11: both in the menu); the time, sound (28.11), vibration; the look; installing; clearing progress; statistics of
+// every mode; about the game and the "Made by way1ong" line.
 import { h } from '../../../shared/ui/dom.ts';
 import { install, installWay } from '../../../shared/ui/install.ts';
 import { updateLine } from '../../../shared/ui/update-view.ts';
@@ -83,6 +83,7 @@ export function createMenuDialog(): { el: HTMLDialogElement; open(content: MenuC
         ),
         toggle(fmt(s.boxShort, { n: SLIDE.box.hardCap }), settings.boxShort, (on) => actions.set({ boxShort: on })),
         toggle(s.time, settings.time, (on) => actions.set({ time: on })),
+        toggle(s.sound, settings.sound, (on) => actions.set({ sound: on })),
         canVibrate() ? toggle(s.vibration, settings.vibration, (on) => actions.set({ vibration: on })) : null,
       ];
       const look = [
