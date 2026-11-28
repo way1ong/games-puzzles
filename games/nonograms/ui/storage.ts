@@ -51,6 +51,8 @@ export interface Settings {
   mistakes: boolean;
   autoCross: boolean;
   time: boolean;
+  /** Sound (decision of 28.11): off by default (rule 6). */
+  sound: boolean;
   vibration: boolean;
   /** The numbers of a finished line fade. */
   fade: boolean;
@@ -71,6 +73,7 @@ export const DEFAULT_SETTINGS: Settings = {
   mistakes: false,
   autoCross: true,
   time: false,
+  sound: false,
   vibration: false,
   fade: true,
   highlight: true,
@@ -95,6 +98,7 @@ export function loadSettings(): Settings {
     mistakes: flag(s.mistakes, d.mistakes),
     autoCross: flag(s.autoCross, d.autoCross),
     time: flag(s.time, d.time),
+    sound: flag(s.sound, d.sound),
     vibration: flag(s.vibration, d.vibration),
     fade: flag(s.fade, d.fade),
     highlight: flag(s.highlight, d.highlight),

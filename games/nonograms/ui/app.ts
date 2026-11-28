@@ -5,6 +5,7 @@
 import { localDateKey, streak } from '../../../shared/core/dates.ts';
 import type { ShareText } from '../../../shared/ui/copy.ts';
 import { h } from '../../../shared/ui/dom.ts';
+import { createSounds } from '../../../shared/ui/sound.ts';
 import { offerUpdates } from '../../../shared/ui/update-view.ts';
 import { COLOUR_PICTURES } from '../art/colour.ts';
 import { PICTURES } from '../art/pictures.ts';
@@ -97,6 +98,10 @@ export function startApp(root: HTMLElement): void {
   let zoomTipDone = store.loadZoomTipDone();
   /** When the current stretch of play started (performance.now()); null — the clock stands. */
   let clockFrom: number | null = null;
+  /** The sounds (decision of 28.11), while switched on: a cell filled, crossed or cleared, a mistake shown, solved. */
+  const sounds = createSounds(() => settings.sound);
+  /** When the sound of the stroke under the finger ends (performance.now()); null — the stroke has not sounded yet. */
+  let strokeSound: number | null = null;
 
   // ---------- elements ----------
   const title = h('h1', { class: 'top__name', tabindex: -1 });
@@ -201,6 +206,7 @@ export function startApp(root: HTMLElement): void {
     open = null;
     game = null;
     preview = null;
+    strokeSound = null;
     hint = null;
     message = null;
   }
@@ -444,12 +450,32 @@ export function startApp(root: HTMLElement): void {
     return parts.join('. ');
   }
 
-  function commit(next: AnyPlay, words: string | null = null): void {
+  /**
+   * Whether a move makes the game show a mistake it did not show before: a wrong cell (with mistakes shown at once), or
+   * the grid full but wrong. A mistake the game keeps quiet about stays quiet here too.
+   */
+  function showsMistake(before: AnyPlay, after: AnyPlay): boolean {
+    if (!open || after.done) return false;
+    const r = open.rules;
+    if (r.fullButWrong(after) && !r.fullButWrong(before)) return true;
+    if (!settings.mistakes) return false;
+    const was = new Set(r.mistakes(before));
+    return r.mistakes(after).some((c) => !was.has(c));
+  }
+
+  /** A move's sound: the low "no" for a mistake shown, else a soft knock; how long it lasts, seconds. */
+  const moveSound = (before: AnyPlay, after: AnyPlay): number => sounds.play(showsMistake(before, after) ? 'refuse' : 'tap');
+
+  /** `sounded` — when the sound a stroke made at its start ends (performance.now()); null — the move sounds now. */
+  function commit(next: AnyPlay, words: string | null = null, sounded: number | null = null): void {
     preview = null;
     if (!game || !open || next === game) {
       render();
       return;
     }
+    // the move's sound (a stroke made its own at its start); then, once it has run, the win
+    const moving = sounded === null ? moveSound(game, next) : Math.max(0, (sounded - performance.now()) / 1000);
+    if (next.done) sounds.play('win', {}, moving);
     // The move that solves the picture stops the clock: its last stretch counts.
     if (next.done && clockFrom !== null) {
       next = { ...next, ms: next.ms + (performance.now() - clockFrom) };
@@ -476,12 +502,18 @@ export function startApp(root: HTMLElement): void {
     if (!game || !open || game.done) return;
     const next = cells ? open.rules.stroke(game, cells, options()) : null;
     preview = next === game ? null : next;
+    // a stroke sounds once, at its first change: a drag along a row does not knock on every cell
+    if (preview && strokeSound === null) strokeSound = performance.now() + 1000 * moveSound(game, preview);
+    // dropped (a second finger came): the next stroke sounds anew
+    if (!cells) strokeSound = null;
     render();
   }
 
   function onCommit(cells: number[]): void {
+    const sounded = strokeSound;
+    strokeSound = null;
     if (!game || !open || game.done) return;
-    commit(open.rules.stroke(game, cells, options()));
+    commit(open.rules.stroke(game, cells, options()), null, sounded);
   }
 
   function onTap(cell: number): void {
@@ -530,6 +562,7 @@ export function startApp(root: HTMLElement): void {
     if (!game || !open || game.done) return;
     const next = open.rules.undo(game);
     if (next === game) {
+      sounds.play('refuse');
       say(d.game.nothingToUndo);
       return;
     }
@@ -654,8 +687,11 @@ export function startApp(root: HTMLElement): void {
           openMenu();
         },
         set(patch) {
+          const soundOn = patch.sound === true && !settings.sound;
           settings = { ...settings, ...patch };
           store.saveSettings(settings);
+          // switched on by a touch: the sound wakes, and a soft knock says it is on
+          if (soundOn) sounds.switchedOn();
           redraw();
         },
         clearProgress() {
