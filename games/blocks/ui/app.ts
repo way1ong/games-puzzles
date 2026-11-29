@@ -345,7 +345,7 @@ export function startApp(root: HTMLElement): void {
     save();
     if (game.end) finish();
     render();
-    if (focusWasInTray) slots.find((_, i) => game.tray[i])?.grab.focus();
+    if (focusWasInTray) slots.find((_, i) => game.tray[i])?.grab.focus({ preventScroll: true });
   }
 
   function endTitle(): string {
