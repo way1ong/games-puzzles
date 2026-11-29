@@ -1,6 +1,6 @@
 // Browser audit of Words: every size and look — the start screen, a level, a word made by sliding and what it
-// means (a tap on it), the hint window, choosing a cell for a hint, the menu with the large letters, the daily puzzle; large system text;
-// the keyboard; one level played to the end, its words' meanings opened by the keyboard; a level kept when the language is switched there and back; phones on
+// means (a tap on it), the hint window, choosing a cell for a hint, the menu (the time and the sound switched on), the large letters, the daily puzzle; large system text;
+// the keyboard; one level played to the end with the sound on, its words' meanings opened by the keyboard; a level kept when the language is switched there and back; phones on
 // their side — nothing to scroll in play, the wheel standing still. The Word Field (second mode): every size and
 // look and phones on their side — a field, a word placed, a hint, the menu, the daily field; large text; the
 // keyboard.
@@ -13,6 +13,8 @@ import { LOOKS, SIZES, checkFocusVisible, inspectScreen, watch } from './common.
  */
 const DENSE = { selector: '.cw-cell', min: 24 };
 const STORE = 'way1ong-words:v1:';
+/** The sound's box in the menu, by its name in each language (settings.sound): its place there differs by language. */
+const SOUND = /^(Sound|Hang|Звук)$/;
 
 /** Runs in the page: what must hold on the Words screens besides the common checks. */
 function inspectWords() {
@@ -149,8 +151,9 @@ export async function audit({ browser, origin, axe, fail, shots }) {
       await page.locator('.top .icon-btn').nth(1).click();
       await check(page, `${label} menu`);
       await page.locator('dialog[open] label', { hasText: /./ }).filter({ has: page.locator('input') }).nth(3).locator('input').check(); // show the time
+      await page.locator('dialog[open]').getByRole('checkbox', { name: SOUND }).check(); // the sound: on for the rest of the run
       await page.locator('dialog[open] .dialog__actions .btn--primary').click();
-      await check(page, `${label} after a setting`);
+      await check(page, `${label} after two settings (time, sound)`);
       await page.evaluate(() => document.documentElement.classList.add('big'));
       await check(page, `${label} large letters`);
       if (shots) await page.screenshot({ path: join(shots, `words-${width}x${height}-${locale}-${colorScheme}.png`) });
@@ -285,6 +288,10 @@ export async function audit({ browser, origin, axe, fail, shots }) {
     await checkFocusVisible(page, 6, fail, 'words keyboard start');
     await openLevel(page);
     await checkFocusVisible(page, 12, fail, 'words keyboard level');
+    // the sound on: every word of the level sounds, and its end
+    await page.locator('.top .icon-btn').nth(1).click();
+    await page.locator('dialog[open]').getByRole('checkbox', { name: SOUND }).check();
+    await page.locator('dialog[open] .dialog__actions .btn--primary').click();
     for (const word of await levelWords(page, 'en')) {
       await page.keyboard.type(word.join(''));
       await page.keyboard.press('Enter');

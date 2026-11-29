@@ -1,5 +1,5 @@
-// Menu: language; the settings approved on 25.11 (playing and look); installing; clearing progress; statistics;
-// about the game and the "Made by way1ong" line (docs/pairs/SPEC.md, "Налаштування").
+// Menu: language; the settings approved on 25.11 (playing and look), the sound (28.11); installing; clearing progress;
+// statistics; about the game and the "Made by way1ong" line (docs/pairs/SPEC.md, "Налаштування").
 import { h } from '../../../shared/ui/dom.ts';
 import { updateLine } from '../../../shared/ui/update-view.ts';
 import { install, installWay } from '../../../shared/ui/install.ts';
@@ -128,6 +128,7 @@ export function createMenuDialog(): { el: HTMLDialogElement; open(content: MenuC
           toggle(s.dim, settings.dim, (on) => actions.set({ dim: on })),
           toggle(s.pairs, settings.pairs, (on) => actions.set({ pairs: on })),
           toggle(s.time, settings.time, (on) => actions.set({ time: on })),
+          toggle(s.sound, settings.sound, (on) => actions.set({ sound: on })),
           h('p', { class: 'dialog__label' }, s.shuffles),
           limits,
           h('h3', {}, s.look),

@@ -45,6 +45,8 @@ export interface Settings {
   /** Show how many pairs can be taken now. */
   pairs: boolean;
   time: boolean;
+  /** Sound (decision of 28.11): off by default (rule 6). */
+  sound: boolean;
   big: boolean;
   theme: Theme;
   /** Shuffles a layout may have (one of PAIRS.shuffleLimits); null — no limit. */
@@ -57,6 +59,7 @@ export const DEFAULT_SETTINGS: Settings = {
   dim: true,
   pairs: true,
   time: false,
+  sound: false,
   big: false,
   theme: 'system',
   shuffles: null,
@@ -75,6 +78,7 @@ export function loadSettings(): Settings {
     dim: flag(s.dim, d.dim),
     pairs: flag(s.pairs, d.pairs),
     time: flag(s.time, d.time),
+    sound: flag(s.sound, d.sound),
     big: flag(s.big, d.big),
     theme: oneOf(s.theme, ['system', 'light', 'dark'], d.theme),
     shuffles: PAIRS.shuffleLimits.includes(s.shuffles ?? null) ? (s.shuffles ?? null) : d.shuffles,

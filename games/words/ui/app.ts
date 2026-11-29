@@ -4,6 +4,7 @@
 import { localDateKey } from '../../../shared/core/dates.ts';
 import type { ShareText } from '../../../shared/ui/copy.ts';
 import { h } from '../../../shared/ui/dom.ts';
+import { createSounds } from '../../../shared/ui/sound.ts';
 import { offerUpdates } from '../../../shared/ui/update-view.ts';
 import { WORDS, WORD_LANGS, type WordLang } from '../config.ts';
 import type { Dictionary } from '../core/dictionary.ts';
@@ -25,7 +26,6 @@ import { createMeaningDialog, meaningList, type WordMeaning } from './meaning-di
 import { loadMeanings } from './meanings-load.ts';
 import { createMenuDialog } from './menu-dialog.ts';
 import { closeRoute, currentRoute, openRoute, watchRoute } from './route.ts';
-import { playSound, type SoundKind } from './sound.ts';
 import * as store from './storage.ts';
 import type { Settings, Track } from './storage.ts';
 import { clockText } from './time.ts';
@@ -90,9 +90,15 @@ export function startApp(root: HTMLElement): void {
   const hintDialog = createHintDialog();
   const bonusDialog = createBonusDialog();
   const meaningDialog = createMeaningDialog();
+  /**
+   * The sounds (decision of 28.11), while switched on: a word found, a bonus word, a try not taken, the level done.
+   * Shared with the Word Field's screen.
+   */
+  const sounds = createSounds(() => settings.sound);
   /** The Word Field screen (second mode), when one of its routes is open. */
   let fieldOn: FieldScreenName | null = null;
   const field = createFieldScreen({
+    sounds,
     texts: () => d,
     lang: () => lang,
     settings: () => settings,
@@ -103,7 +109,7 @@ export function startApp(root: HTMLElement): void {
     setTitle: (text) => (title.textContent = text),
     focusTitle: () => title.focus(),
     announce: (text) => announce(text),
-    feedback: (kind) => feedback(kind),
+    vibrate: (kind) => vibrate(kind),
     openHints: (options, choose) => hintDialog.open(d, options, choose),
     openBonus: (words) => bonusDialog.open(d, words, lang),
     openEnd: (content) => endDialog.open(content),
@@ -212,8 +218,7 @@ export function startApp(root: HTMLElement): void {
     live.textContent = saidAgain ? `${text}\u00a0` : text;
   }
 
-  function feedback(kind: SoundKind): void {
-    if (settings.sound) playSound(kind);
+  function vibrate(kind: keyof typeof BUZZ): void {
     if (settings.vibration && 'vibrate' in navigator) navigator.vibrate(BUZZ[kind] as number | number[]);
   }
 
@@ -476,12 +481,14 @@ export function startApp(root: HTMLElement): void {
     if (play !== before) store.savePlay(playTrack, play);
     if (result.verdict === 'found') {
       justFound = result.text;
-      feedback('found');
+      vibrate('found');
       window.setTimeout(() => {
         justFound = null;
         render();
       }, LIGHT_MS);
-    } else if (result.verdict === 'bonus') feedback('bonus');
+    } else if (result.verdict === 'bonus') vibrate('bonus');
+    // a word of the crossword: the bell; a bonus word: a knock; a try not taken: "not so" (the level's end has its own)
+    if (!play.done) sounds.play(result.verdict === 'found' ? 'success' : result.verdict === 'bonus' ? 'tap' : 'refuse');
     render();
     announce(verdictText.textContent ?? '');
     if (play.done) finish();
@@ -551,7 +558,8 @@ export function startApp(root: HTMLElement): void {
       store.saveLevelReached(playTrack, (p.level.number ?? 0) + 1);
       store.dropPlay(playTrack);
     }
-    feedback('done');
+    vibrate('done');
+    sounds.play('win');
     const lines = [plural(lang, p.found.length, d.end.words, { n: p.found.length })];
     if (p.bonus.length && settings.showBonus) lines.push(plural(lang, p.bonus.length, d.end.bonus, { n: p.bonus.length }));
     lines.push(p.hints ? plural(lang, p.hints, d.end.hints, { n: p.hints }) : d.end.clean);
@@ -615,9 +623,12 @@ export function startApp(root: HTMLElement): void {
           openMenu();
         },
         set(patch) {
+          const soundOn = patch.sound === true && !settings.sound;
           const tilesChanged = patch.huTiles !== undefined && patch.huTiles !== settings.huTiles;
           settings = { ...settings, ...patch };
           store.saveSettings(settings);
+          // switched on by a touch: the sound wakes, and a soft knock says it is on
+          if (soundOn) sounds.switchedOn();
           if (tilesChanged) reopen();
           else if (screen) renderGame();
           else if (fieldOn) {

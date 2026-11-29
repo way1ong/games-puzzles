@@ -46,6 +46,8 @@ export interface Settings {
   /** Turned pieces (decision of 28.11: off, a switch in the menu). */
   turning: boolean;
   time: boolean;
+  /** Sound (decision of 28.11): off by default (rule 6). */
+  sound: boolean;
   vibration: boolean;
   big: boolean;
   leftHand: boolean;
@@ -57,6 +59,7 @@ export const DEFAULT_SETTINGS: Settings = {
   ghost: JIGSAW.defaultGhost,
   turning: JIGSAW.defaultTurning,
   time: false,
+  sound: false,
   vibration: false,
   big: false,
   leftHand: false,
@@ -75,6 +78,7 @@ export function loadSettings(): Settings {
     ghost: flag(s.ghost, d.ghost),
     turning: flag(s.turning, d.turning),
     time: flag(s.time, d.time),
+    sound: flag(s.sound, d.sound),
     vibration: flag(s.vibration, d.vibration),
     big: flag(s.big, d.big),
     leftHand: flag(s.leftHand, d.leftHand),

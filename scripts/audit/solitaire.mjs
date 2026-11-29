@@ -6,7 +6,7 @@
 // system text; the keyboard; a deal of each played to the end; "New deal" in the middle of a deal deals anew.
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { LOOKS, SIZES, checkFocusVisible, inspectScreen, watch } from './common.mjs';
+import { LOOKS, SIZES, checkClearMidGame, checkFocusVisible, inspectScreen, watch } from './common.mjs';
 
 /**
  * Cards: on a phone held upright from 360 px across a card is at least 44 px wide (docs/solitaire/SPEC.md, "Екрани й
@@ -223,14 +223,15 @@ export async function audit({ browser, origin, axe, fail, shots }) {
       // the widest settings: the time, four colours, the large mode, the left hand; three cards a turn
       await page.locator('.top .icon-btn').nth(1).click();
       await check(page, `${label} menu`);
-      // the boxes: FreeCell's cards home by themselves (on by default), the time, the left hand, four colours, large
-      for (const n of [1, 2, 3, 4]) await page.locator('dialog[open] input[type=checkbox]').nth(n).check();
+      // the boxes: FreeCell's cards home by themselves (on by default), the time, the sound, the left hand, four colours,
+      // large
+      for (const n of [1, 2, 3, 4, 5]) await page.locator('dialog[open] input[type=checkbox]').nth(n).check();
       await page.locator('dialog[open] .choices__btn').filter({ hasText: /3|три|Három|Three/i }).first().click();
       // the simple look (the drawn one is the default): in one of the looks of every size
       if (locale === 'hu-HU') await page.locator('dialog[open] .choices__btn', { hasText: 'Egyszerű' }).click();
       await page.locator('dialog[open] .dialog__actions .btn--primary').click();
       await page.waitForSelector('.table .card:not(.is-down)', { timeout: 60000 });
-      await check(page, `${label} three a turn, time, four colours, large, left hand`);
+      await check(page, `${label} three a turn, time, sound, four colours, large, left hand`);
       await shot(page, `${width}x${height}-${locale}-${colorScheme}`);
       // the deal of the day from the start screen
       await page.locator('.top .icon-btn').first().click();
@@ -311,7 +312,7 @@ export async function audit({ browser, origin, axe, fail, shots }) {
     await hint(page);
     await side('hint');
     await page.locator('.top .icon-btn').nth(1).click();
-    for (const n of [1, 2, 4]) await page.locator('dialog[open] input[type=checkbox]').nth(n).check();
+    for (const n of [1, 3, 5]) await page.locator('dialog[open] input[type=checkbox]').nth(n).check();
     await page.locator('dialog[open] .dialog__actions .btn--primary').click();
     await side('time, large, left hand');
     await shot(page, `side-${width}x${height}`);
@@ -495,13 +496,29 @@ export async function audit({ browser, origin, axe, fail, shots }) {
   }
 
   // "New deal" in the middle of a deal deals anew (found 28.11: Spider opened the same deal again, saved once more as it
-  // was left) — Spider after the stock dealt, FreeCell after a card played; N twice (the second press deals)
+  // was left) — Spider after the stock dealt, FreeCell after a card played; N twice (the second press deals). And with
+  // no time of the deal left behind (found 29.11: Klondike's new deal went on with the clock of the one left): a fake
+  // clock runs five minutes of play first.
   {
     const ctx = await browser.newContext({ viewport: { width: 1366, height: 768 }, locale: 'en-GB' });
+    await ctx.addInitScript((key) => {
+      if (!localStorage.getItem(key)) localStorage.setItem(key, JSON.stringify({ time: true }));
+    }, `${STORE}settings`);
     const page = await ctx.newPage();
     watch(page, 'solitaire new deal', origin, fail);
     const seedOf = (key) => page.evaluate((k) => JSON.parse(localStorage.getItem(k) ?? 'null')?.play?.seed ?? null, `${STORE}${key}`);
+    await page.clock.install();
     await page.goto(base);
+    await page.waitForSelector('.pick');
+    await openDeal(page);
+    await page.locator('.slot--stock').click();
+    await page.clock.fastForward('05:00');
+    if (!/^5:0\d$/.test((await page.textContent('.info__time')).trim())) fail(`solitaire new deal: Klondike's clock did not run (${await page.textContent('.info__time')})`);
+    await page.keyboard.press('n');
+    await page.keyboard.press('n');
+    await page.waitForFunction(() => /^0:0\d$/.test(document.querySelector('.info__time')?.textContent.trim() ?? ''), null, { timeout: 10000 })
+      .catch(async () => fail(`solitaire new deal: Klondike's new deal began with the time of the one left (${await page.textContent('.info__time')})`));
+    await page.locator('.top .icon-btn').first().click();
     await page.waitForSelector('.pick');
     await openSpider(page);
     const spiderBefore = await seedOf('spider:1');
@@ -522,5 +539,16 @@ export async function audit({ browser, origin, axe, fail, shots }) {
     if ((await seedOf('freecell:4')) === freeBefore) fail('solitaire new deal: FreeCell opened the same deal again');
     await ctx.close();
   }
-  return `${SIZES.length} sizes × ${LOOKS.length} looks, three a turn, Spider with one and four suits, FreeCell with four and two cells, phones on their side, large text, keyboard, a deal of each to the end, a new deal mid-game`;
+  // «Clear progress» in the middle of a game starts the time again (found 29.11)
+  await checkClearMidGame(browser, {
+    game: 'solitaire',
+    origin,
+    fail,
+    start: async (page) => {
+      await page.goto(`${base}#play`);
+      await page.waitForSelector('.table .card:not(.is-down)');
+      await page.waitForTimeout(250);
+    },
+  });
+  return `${SIZES.length} sizes × ${LOOKS.length} looks, three a turn, Spider with one and four suits, FreeCell with four and two cells, phones on their side, large text, keyboard, a deal of each to the end, a new deal mid-game, clear progress mid-game`;
 }

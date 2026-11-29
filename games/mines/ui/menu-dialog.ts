@@ -1,6 +1,6 @@
 // Menu: language; the settings approved on 26.11 — what hides in the field (mines or flowers), who opens the first
-// place, what follows a mine — and the rest (docs/mines/SPEC.md, "Налаштування"); installing; clearing progress;
-// statistics for each level; about the game and the "Made by way1ong" line.
+// place, what follows a mine — and the rest, the sound too (28.11; docs/mines/SPEC.md, "Налаштування"); installing;
+// clearing progress; statistics for each level; about the game and the "Made by way1ong" line.
 import { h } from '../../../shared/ui/dom.ts';
 import { install, installWay } from '../../../shared/ui/install.ts';
 import { updateLine } from '../../../shared/ui/update-view.ts';
@@ -96,6 +96,7 @@ export function createMenuDialog(): { el: HTMLDialogElement; open(content: MenuC
         toggle(s.chord, settings.chord, (on) => actions.set({ chord: on })),
         toggle(s.wrongFlags, settings.wrongFlags, (on) => actions.set({ wrongFlags: on })),
         toggle(s.time, settings.time, (on) => actions.set({ time: on })),
+        toggle(s.sound, settings.sound, (on) => actions.set({ sound: on })),
         canVibrate() ? toggle(s.vibration, settings.vibration, (on) => actions.set({ vibration: on })) : null,
       ];
       const look = [

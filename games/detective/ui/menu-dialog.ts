@@ -1,4 +1,4 @@
-// Menu: language, large mode, installing, clear progress, about the game and the "Made by way1ong" line.
+// Menu: language, large mode, sound (28.11), installing, clear progress, about the game and the "Made by way1ong" line.
 import { h } from '../../../shared/ui/dom.ts';
 import { updateLine } from '../../../shared/ui/update-view.ts';
 import { install, installWay } from '../../../shared/ui/install.ts';
@@ -9,6 +9,7 @@ import type { Settings } from './storage.ts';
 export interface MenuActions {
   setLang(lang: string): void;
   setBig(on: boolean): void;
+  setSound(on: boolean): void;
   clearProgress(): void;
 }
 
@@ -26,6 +27,8 @@ export function createMenuDialog(): { el: HTMLDialogElement; open(d: Dict, lang:
 
       const big = h('input', { type: 'checkbox', checked: settings.big });
       big.addEventListener('change', () => actions.setBig(big.checked));
+      const sound = h('input', { type: 'checkbox', checked: settings.sound });
+      sound.addEventListener('change', () => actions.setSound(sound.checked));
 
       let armed = false;
       const reset = h('button', { class: 'btn btn--ghost', type: 'button' }, d.settings.reset);
@@ -69,6 +72,7 @@ export function createMenuDialog(): { el: HTMLDialogElement; open(d: Dict, lang:
           h('p', { class: 'dialog__label' }, d.settings.language),
           langs,
           h('label', { class: 'toggle' }, big, h('span', {}, d.settings.big)),
+          h('label', { class: 'toggle' }, sound, h('span', {}, d.settings.sound)),
           installPart,
           reset,
           resetNote,

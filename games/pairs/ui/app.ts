@@ -4,6 +4,7 @@
 import { localDateKey, streak } from '../../../shared/core/dates.ts';
 import type { ShareText } from '../../../shared/ui/copy.ts';
 import { h } from '../../../shared/ui/dom.ts';
+import { createSounds } from '../../../shared/ui/sound.ts';
 import { offerUpdates } from '../../../shared/ui/update-view.ts';
 import { PAIRS, PICTURES } from '../config.ts';
 import { makeDaily, makeLevel } from '../core/level.ts';
@@ -127,6 +128,12 @@ export function startApp(root: HTMLElement): void {
   function announce(text: string): void {
     live.textContent = text;
   }
+
+  /**
+   * The sounds (decision of 28.11), one for a move, while switched on: a pair taken off, a tile that cannot be taken or
+   * two that do not match, a shuffle, the table cleared.
+   */
+  const sounds = createSounds(() => settings.sound);
 
   // ---------- screens ----------
   function show(): void {
@@ -360,6 +367,7 @@ export function startApp(root: HTMLElement): void {
       message = fmt(covered ? d.game.covered : d.game.sides, { picture });
       announce(message);
       board.refuse(i);
+      sounds.play('refuse');
       render();
       return;
     }
@@ -378,7 +386,8 @@ export function startApp(root: HTMLElement): void {
     }
     const { play: next, verdict } = take(p, selected, i);
     if (verdict !== 'taken') {
-      // Another picture: the choice moves to the tile tapped.
+      // Another picture: not a pair, and the choice moves to the tile tapped.
+      sounds.play('refuse');
       selected = i;
       announce(fmt(d.game.chosen, { picture }));
       render();
@@ -392,6 +401,8 @@ export function startApp(root: HTMLElement): void {
     }
     // The keys go on from the free tile nearest to the pair taken.
     cursor = nearestTo(i, freePlaces(table, next.present));
+    // the pair slides off; the last one clears the table
+    sounds.play(next.done ? 'win' : 'card');
     commit(next);
     if (!play || play.done) return;
     if (keyboard && cursor !== null) board.focus(cursor);
@@ -467,6 +478,7 @@ export function startApp(root: HTMLElement): void {
       return;
     }
     selected = null;
+    sounds.play('tap');
     commit(next);
     announce(`${d.game.shuffled} ${standingText(next)}.`);
   }
@@ -556,18 +568,22 @@ export function startApp(root: HTMLElement): void {
           openMenu();
         },
         set(patch) {
+          const soundOn = patch.sound === true && !settings.sound;
           settings = { ...settings, ...patch };
           store.saveSettings(settings);
+          // switched on by a touch: the sound wakes, and a soft knock says it is on
+          if (soundOn) sounds.switchedOn();
           redraw();
         },
         clearProgress() {
+          // The layout open is left first: leaving stops its clock and saves it, which the clearing then takes —
+          // so it opens again with no time.
+          const was = slot;
+          leaveGame();
           store.clearAll();
           tipDone = false;
-          if (slot) {
-            const s = slot;
-            slot = null;
-            openSlot(s);
-          } else renderHome();
+          if (was) openSlot(was);
+          else renderHome();
         },
       },
     );

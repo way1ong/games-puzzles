@@ -5,6 +5,7 @@
 import { localDateKey, streak } from '../../../shared/core/dates.ts';
 import type { ShareText } from '../../../shared/ui/copy.ts';
 import { h } from '../../../shared/ui/dom.ts';
+import { createSounds } from '../../../shared/ui/sound.ts';
 import { offerUpdates } from '../../../shared/ui/update-view.ts';
 import { pictureSvg } from '../art/picture.ts';
 import { pieceSvg } from '../art/pieces.ts';
@@ -12,7 +13,7 @@ import { DIFFICULTIES, JIGSAW, PICTURES, type Difficulty } from '../config.ts';
 import { makeCut } from '../core/cut.ts';
 import { outlineOf } from '../core/outline.ts';
 import { clean, countHint, drop, hintOf, nearHome, newPlay, piecesOf, place, started, trayOf, addTime, gridOf, turn, turnOf, type JigsawPlay } from '../core/play.ts';
-import { dailySeed, partSeed, pictureOf } from '../core/seeds.ts';
+import { dailyPictureCount, dailySeed, partSeed, pictureOf } from '../core/seeds.ts';
 import { longestStreak, recordLeft, recordWon } from '../core/stats.ts';
 import { trayOrder } from '../core/tray.ts';
 import { chooseView } from './choose-view.ts';
@@ -174,6 +175,9 @@ export function startApp(root: HTMLElement): void {
     if (settings.vibration && 'vibrate' in navigator) navigator.vibrate(JIGSAW.vibrateMs);
   }
 
+  /** The sounds (decision of 28.11), while switched on: a piece put in its place, not here, the puzzle done. */
+  const sounds = createSounds(() => settings.sound);
+
   // ---------- screens ----------
   function show(): void {
     const route = currentRoute();
@@ -210,7 +214,7 @@ export function startApp(root: HTMLElement): void {
 
   function dayGame(): JigsawPlay {
     const seed = dailySeed(today);
-    return newPlay('daily', JIGSAW.daily, seed, pictureOf(seed, PICTURES.length), today);
+    return newPlay('daily', JIGSAW.daily, seed, pictureOf(seed, dailyPictureCount(today)), today);
   }
 
   function openGame(slot: Slot): void {
@@ -430,6 +434,9 @@ export function startApp(root: HTMLElement): void {
 
   /** A piece went into its place: the hint shown is forgotten, then the end or a redraw. */
   function placed(next: JigsawPlay): void {
+    // a soft knock; then, once it has run, the win
+    const moving = sounds.play('tap');
+    if (next.done) sounds.play('win', {}, moving);
     game = next;
     taken = null;
     hint = null;
@@ -450,6 +457,7 @@ export function startApp(root: HTMLElement): void {
    * the game says which.
    */
   function notHere(turned = false): void {
+    sounds.play('refuse');
     armedNew = false;
     message = turned ? d.game.turnFirst : d.game.notHere;
     announce(message);
@@ -694,14 +702,21 @@ export function startApp(root: HTMLElement): void {
           openMenu();
         },
         set(patch) {
+          const soundOn = patch.sound === true && !settings.sound;
           settings = { ...settings, ...patch };
           store.saveSettings(settings);
+          // switched on by a touch: the sound wakes, and a soft knock says it is on
+          if (soundOn) sounds.switchedOn();
           redraw();
         },
         clearProgress() {
+          // The puzzle open is left first: leaving stops its clock and saves it — saved after the clearing, it would
+          // outlive it (a free puzzle cleared asks for its picture again).
+          const was = open;
+          leaveGame();
           store.clearAll();
           tipDone = false;
-          if (open) openGame(open);
+          if (was) openGame(was);
           else show();
         },
       },

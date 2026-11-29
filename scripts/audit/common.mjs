@@ -112,3 +112,38 @@ export async function checkFocusVisible(page, presses, fail, label) {
   }
   return seen;
 }
+
+/**
+ * «Clear progress» in the middle of a game (found 29.11: in eight games the game open outlived the clearing, saved
+ * once more as it was left, or went on with its time). A phone in English with the time shown; `start` opens a game
+ * and makes it begun; five minutes of play on a fake clock; then the menu's «Clear progress» twice. After it the time
+ * must start again — or, where the game asks first what to play (a cleared free jigsaw), no game is open at all.
+ * `time` — the selector of the time shown.
+ */
+export async function checkClearMidGame(browser, { game, origin, fail, start, time = '.info__time' }) {
+  const label = `${game} clear progress mid-game`;
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, locale: 'en-GB', isMobile: true, hasTouch: true });
+  await ctx.addInitScript((key) => {
+    if (!localStorage.getItem(key)) localStorage.setItem(key, JSON.stringify({ time: true }));
+  }, `way1ong-${game}:v1:settings`);
+  const page = await ctx.newPage();
+  watch(page, label, origin, fail);
+  await page.clock.install();
+  await start(page);
+  await page.clock.fastForward('05:00');
+  const before = (await page.textContent(time))?.trim();
+  if (!/^5:0\d$/.test(before ?? '')) fail(`${label}: the clock did not run (${before})`);
+  await page.locator('.top .icon-btn').last().click();
+  const reset = page.locator('dialog[open] button', { hasText: 'Clear progress' });
+  await reset.click();
+  await reset.click();
+  await page.waitForTimeout(400);
+  if (await page.$('dialog[open]')) await page.keyboard.press('Escape');
+  await page.clock.fastForward(1500);
+  const after = await page.evaluate((sel) => {
+    const el = document.querySelector(sel);
+    return el && el.checkVisibility() ? el.textContent.trim() : null;
+  }, time);
+  if (after !== null && !/^0:0\d$/.test(after)) fail(`${label}: after the clearing the game goes on with the old time (${after})`);
+  await ctx.close();
+}

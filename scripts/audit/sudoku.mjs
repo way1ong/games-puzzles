@@ -1,8 +1,8 @@
 // Browser audit of Sudoku: every size and look — the start screen, a game, a digit, notes, a hint, the menu
-// with the widest settings (five tools, the time, the large mode), the daily puzzle; phones on their side; large
-// system text; the keyboard; one puzzle played to the end.
+// with the widest settings (five tools, the time, the large mode, the sound), the daily puzzle; phones on their
+// side; large system text; the keyboard; one puzzle played to the end with the sound on.
 import { join } from 'node:path';
-import { LOOKS, SIZES, checkFocusVisible, inspectScreen, watch } from './common.mjs';
+import { LOOKS, SIZES, checkClearMidGame, checkFocusVisible, inspectScreen, watch } from './common.mjs';
 
 /**
  * Nine cells in a row cannot each be 44 px on a phone (a 360 px screen gives about 36): the cells are checked
@@ -80,12 +80,12 @@ export async function audit({ browser, origin, axe, fail, shots }) {
       await page.locator('.hint .btn--primary').click();
       await check(page, `${label} hint explained`);
       await page.keyboard.press('Escape');
-      // the widest settings: the fifth tool, the time, the large mode
+      // the widest settings: the fifth tool, the time, the large mode, the sound
       await page.locator('.top .icon-btn').nth(1).click();
       await check(page, `${label} menu`);
-      for (const n of [1, 5, 6]) await page.locator('dialog[open] input[type=checkbox]').nth(n).check();
+      for (const n of [1, 5, 6, 7]) await page.locator('dialog[open] input[type=checkbox]').nth(n).check();
       await page.locator('dialog[open] .dialog__actions .btn--primary').click();
-      await check(page, `${label} large mode, five tools, time`);
+      await check(page, `${label} large mode, five tools, time, sound`);
       await shot(page, `${width}x${height}-${locale}-${colorScheme}`);
       // the daily puzzle from the start screen
       await page.locator('.top .icon-btn').first().click();
@@ -162,6 +162,35 @@ export async function audit({ browser, origin, axe, fail, shots }) {
     await ctx.close();
   }
 
+  // «New puzzle» in the middle of a puzzle (found 29.11: the new puzzle went on with the clock of the one left): five
+  // minutes of play on a fake clock, then the menu's «New puzzle» twice (the second tap starts it) — another puzzle,
+  // with no time
+  {
+    const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, locale: 'en-GB', isMobile: true, hasTouch: true });
+    await ctx.addInitScript((key) => {
+      if (!localStorage.getItem(key)) localStorage.setItem(key, JSON.stringify({ time: true }));
+    }, `${STORE}settings`);
+    const page = await ctx.newPage();
+    watch(page, 'sudoku new puzzle', origin, fail);
+    await page.clock.install();
+    await page.goto(base);
+    await page.waitForSelector('.level');
+    await openLevel(page, 0);
+    const givens = () => page.evaluate((key) => JSON.parse(localStorage.getItem(key) ?? 'null')?.game?.givens ?? null, `${STORE}game:easy`);
+    await page.clock.fastForward('05:00');
+    if (!/^5:0\d$/.test((await page.textContent('.info__time')).trim())) fail(`sudoku new puzzle: the clock did not run (${await page.textContent('.info__time')})`);
+    const before = await givens();
+    await page.locator('.top .icon-btn').nth(1).click();
+    const again = page.locator('dialog[open] button', { hasText: 'New puzzle' });
+    await again.click();
+    await again.click();
+    await page
+      .waitForFunction(() => /^0:0\d$/.test(document.querySelector('.info__time')?.textContent.trim() ?? ''), null, { timeout: 30000 })
+      .catch(async () => fail(`sudoku new puzzle: the new puzzle began with the time of the one left (${await page.textContent('.info__time')})`));
+    if ((await givens()) === before) fail('sudoku new puzzle: the same puzzle opened again');
+    await ctx.close();
+  }
+
   // the keyboard, and one puzzle to the end: the solution is in the saved game
   {
     const ctx = await browser.newContext({ viewport: { width: 1366, height: 768 }, locale: 'en-GB' });
@@ -172,6 +201,10 @@ export async function audit({ browser, origin, axe, fail, shots }) {
     await checkFocusVisible(page, 10, fail, 'sudoku keyboard start');
     await openLevel(page, 1);
     await checkFocusVisible(page, 12, fail, 'sudoku keyboard game');
+    // the sound on (the eighth box): every digit sounds, the rows, columns and boxes done, the end
+    await page.locator('.top .icon-btn').nth(1).click();
+    await page.locator('dialog[open] input[type=checkbox]').nth(7).check();
+    await page.locator('dialog[open] .dialog__actions .btn--primary').click();
     const saved = await page.evaluate((key) => JSON.parse(localStorage.getItem(key)), `${STORE}game:medium`);
     const { givens, solution } = saved.game;
     await page.locator('.cell').first().click();
@@ -190,5 +223,16 @@ export async function audit({ browser, origin, axe, fail, shots }) {
     await shot(page, 'solved');
     await ctx.close();
   }
-  return `${SIZES.length} sizes × ${LOOKS.length} looks, phones on their side, large text, keyboard, a puzzle to the end`;
+  // «Clear progress» in the middle of a game starts the time again (found 29.11)
+  await checkClearMidGame(browser, {
+    game: 'sudoku',
+    origin,
+    fail,
+    start: async (page) => {
+      await page.goto(`${base}#play-easy`);
+      await page.waitForSelector('.cell.is-given');
+      await page.waitForTimeout(250);
+    },
+  });
+  return `${SIZES.length} sizes × ${LOOKS.length} looks, phones on their side, large text, keyboard, a puzzle to the end, clear progress mid-game`;
 }

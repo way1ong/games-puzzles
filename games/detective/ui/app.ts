@@ -2,6 +2,7 @@
 // stage and turns touches and presses into moves. The rules themselves are in ../core (pure functions).
 import { localDateKey, streak } from '../../../shared/core/dates.ts';
 import { h } from '../../../shared/ui/dom.ts';
+import { createSounds } from '../../../shared/ui/sound.ts';
 import { offerUpdates } from '../../../shared/ui/update-view.ts';
 import { DETECTIVE } from '../config.ts';
 import { STORIES, STORY_IDS, type CaseDef, type StoryId, type Time } from '../core/cases.ts';
@@ -11,7 +12,7 @@ import { accuse, allFound, begin, canAccuse, hint, isEvidence, newProgress, reas
 import { ROOM_IDS, type RoomId } from '../core/rooms.ts';
 import { sizeOf } from '../core/things.ts';
 import { factLines, reasonChoices, rulingText, statementText } from './deduction-text.ts';
-import { homeView, roomLine, statusOf, storyTitle, type HomeEntry } from './home-view.ts';
+import { homeView, roomLine, statusOf, storyTitle, type HomeEntry, type HomeRoom } from './home-view.ts';
 import { dict, fmt, pickLang, plural, type Dict } from './i18n.ts';
 import { backSign } from './icons.ts';
 import { introView } from './intro-view.ts';
@@ -68,6 +69,12 @@ export function startApp(root: HTMLElement): void {
   const say = (text: string) => {
     status.textContent = text;
   };
+
+  /**
+   * The sounds (decision of 28.11), one for a move, while switched on: a thing found, a piece of evidence found, a
+   * person named who did not do it or a reason that does not hold, the case solved.
+   */
+  const sounds = createSounds(() => settings.sound);
 
   const dateText = (dateKey: string) => new Intl.DateTimeFormat(lang, { day: 'numeric', month: 'long' }).format(new Date(`${dateKey}T12:00:00`));
 
@@ -150,17 +157,19 @@ export function startApp(root: HTMLElement): void {
     const daily = dailyCase(today);
     const days = Object.keys(store.loadDays());
     const inRow = streak(days, today);
-    const stories: HomeEntry[] = STORY_IDS.map((id) => {
-      const c = STORIES[id];
-      return { route: id, title: storyTitle(d, c), line: `${roomLine(d, c.room, c.time)} · ${d.levels[c.level]}`, time: c.time, status: statusOf(stageOf(c)) };
-    });
-    const searches: HomeEntry[] = ROOM_IDS.flatMap((roomId) =>
-      TIMES.map((time): HomeEntry => {
+    const rooms: HomeRoom[] = ROOM_IDS.map((roomId) => ({
+      id: roomId,
+      name: d.rooms[roomId],
+      stories: STORY_IDS.filter((id) => STORIES[id].room === roomId).map((id): HomeEntry => {
+        const c = STORIES[id];
+        return { route: id, title: storyTitle(d, c), line: `${d.home[c.time]} · ${d.levels[c.level]}`, time: c.time, status: statusOf(stageOf(c)) };
+      }),
+      search: TIMES.map((time): HomeEntry => {
         const seed = store.loadSearchSeed(`search:${roomId}:${time}`);
         const stage = seed === null ? null : stageOf(searchCase(roomId, time, seed));
         return { route: searchRoute(roomId, time), title: d.rooms[roomId], line: d.home[time], time, status: stage === 'search' ? 'started' : null };
       }),
-    );
+    }));
     return homeView(
       d,
       {
@@ -173,8 +182,7 @@ export function startApp(root: HTMLElement): void {
           note: d.home.dailyNote,
           streak: inRow > 0 ? plural(lang, inRow, d.home.streak, { n: inRow }) : null,
         },
-        stories,
-        search: searches,
+        rooms,
       },
       openRoute,
     );
@@ -237,9 +245,12 @@ export function startApp(root: HTMLElement): void {
     save();
     const { thing } = result.found;
     room.remove(thing);
+    const evidence = isEvidence(def, thing);
+    // a piece of evidence rings, any other thing knocks; the last thing of a free search ends it with a tune
+    sounds.play(progress.stage === 'solved' ? 'win' : evidence ? 'success' : 'tap');
     const name = d.things[thing];
     const left = def.things.length - progress.found.length;
-    const what = isEvidence(def, thing) ? fmt(d.announce.clue, { thing: name, where: whereFound(d, def, thing) }) : fmt(d.announce.found, { thing: name });
+    const what = evidence ? fmt(d.announce.clue, { thing: name, where: whereFound(d, def, thing) }) : fmt(d.announce.found, { thing: name });
     if (progress.stage === 'solved') {
       // free search: the last thing ends it
       show();
@@ -295,6 +306,8 @@ export function startApp(root: HTMLElement): void {
           save();
           const text = rulingText(d, lang, def, i, picked, result.check);
           if (!result.check.excludes) {
+            // the reason does not hold: the card says why
+            sounds.play('refuse');
             openPerson(i, text, picked);
             return;
           }
@@ -315,11 +328,14 @@ export function startApp(root: HTMLElement): void {
           progress = verdict.progress;
           save();
           if (verdict.correct) {
+            sounds.play('win');
             if (def.kind === 'daily') store.saveDay(today, { tries: tries(progress), hints: progress.hints });
             personDialog.el.close();
             show();
             return;
           }
+          // not this person: the card says which piece of evidence does not fit
+          sounds.play('refuse');
           show(false);
           const name = d.people[suspect.person].name;
           openPerson(i, verdict.mismatch ? fmt(d.suspects.wrong, { name, clue: d.things[verdict.mismatch] }) : '');
@@ -394,6 +410,13 @@ export function startApp(root: HTMLElement): void {
         store.saveSettings(settings);
         document.documentElement.classList.toggle('big', on);
         room?.setBig(on);
+      },
+      setSound(on) {
+        const soundOn = on && !settings.sound;
+        settings = { ...settings, sound: on };
+        store.saveSettings(settings);
+        // switched on by a touch: the sound wakes, and a soft knock says it is on
+        if (soundOn) sounds.switchedOn();
       },
       clearProgress() {
         store.clearAll();

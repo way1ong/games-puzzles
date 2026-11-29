@@ -3,6 +3,7 @@
 // ../core (field.ts, field-play.ts, field-solve.ts); the start screen, the menu and the windows belong to app.ts.
 import { h } from '../../../shared/ui/dom.ts';
 import type { ShareText } from '../../../shared/ui/copy.ts';
+import type { Sounds } from '../../../shared/ui/sound.ts';
 import { WORDS, type WordLang } from '../config.ts';
 import type { Dictionary } from '../core/dictionary.ts';
 import { makeFieldDaily, makeFieldLevel, touching } from '../core/field.ts';
@@ -15,7 +16,6 @@ import { createFieldView, HUES } from './field-view.ts';
 import type { HintOption } from './hint-dialog.ts';
 import { fmt, plural, type Dict } from './i18n.ts';
 import { bonusSign, checkSign, clearSign, hintSign, reportSign } from './icons.ts';
-import type { SoundKind } from './sound.ts';
 import * as store from './storage.ts';
 import type { Settings, Track } from './storage.ts';
 import { clockText } from './time.ts';
@@ -24,6 +24,8 @@ export type FieldScreenName = 'field' | 'field-daily';
 type FieldHint = 'start' | 'next' | 'word';
 
 export interface FieldScreenDeps {
+  /** The game's sounds (shared with the Wheel's screen). */
+  sounds: Sounds;
   texts(): Dict;
   lang(): WordLang;
   settings(): Settings;
@@ -34,7 +36,8 @@ export interface FieldScreenDeps {
   setTitle(text: string): void;
   focusTitle(): void;
   announce(text: string): void;
-  feedback(kind: SoundKind): void;
+  /** The phone's vibration, if switched on: a word placed, a bonus word, the field done. */
+  vibrate(kind: 'found' | 'bonus' | 'done'): void;
   openHints(options: readonly HintOption<FieldHint>[], choose: (kind: FieldHint) => void): void;
   openBonus(words: readonly string[]): void;
   openEnd(content: EndContent): void;
@@ -331,6 +334,7 @@ export function createFieldScreen(deps: FieldScreenDeps): FieldScreen {
       const text = tiles.join('');
       typed = '';
       verdict = { kind: tiles.length < WORDS.minWord ? 'short' : 'absent', text };
+      deps.sounds.play('refuse');
       render();
       deps.announce(verdictText.textContent ?? '');
       return;
@@ -345,8 +349,11 @@ export function createFieldScreen(deps: FieldScreenDeps): FieldScreen {
     verdict = { kind, text };
     if (!deps.tipDone() && (kind === 'found' || kind === 'other')) deps.markTipDone();
     if (play !== before) store.saveFieldPlay(playTrack, play);
-    if (kind === 'found' || kind === 'other') deps.feedback('found');
-    else if (kind === 'stuck') deps.feedback('bonus');
+    if (kind === 'found' || kind === 'other') deps.vibrate('found');
+    else if (kind === 'stuck') deps.vibrate('bonus');
+    // a word placed: the bell; a real word kept as a bonus one: a knock; a try not taken: "not so" (the field's end
+    // has its own)
+    if (!play.done) deps.sounds.play(kind === 'found' || kind === 'other' ? 'success' : kind === 'stuck' ? 'tap' : 'refuse');
     render();
     deps.announce(verdictText.textContent ?? '');
     if (play.done) finish();
@@ -391,7 +398,8 @@ export function createFieldScreen(deps: FieldScreenDeps): FieldScreen {
       store.saveFieldReached(playTrack, (p.field.number ?? 0) + 1);
       store.dropFieldPlay(playTrack);
     }
-    deps.feedback('done');
+    deps.vibrate('done');
+    deps.sounds.play('win');
     const lines = [plural(lang, p.placed.length, texts.end.words, { n: p.placed.length })];
     if (p.bonus.length && settings.showBonus) lines.push(plural(lang, p.bonus.length, texts.end.bonus, { n: p.bonus.length }));
     lines.push(p.hints ? plural(lang, p.hints, texts.end.hints, { n: p.hints }) : texts.end.clean);

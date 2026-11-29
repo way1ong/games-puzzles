@@ -1,6 +1,6 @@
-// Menu: language; the settings approved on 25.11 — a menu where everybody fits the game to themselves (playing and look);
-// installing; clearing progress; statistics for each size, of the pictures in colour apart ("Кольорові малюнки");
-// about the game and the "Made by way1ong" line (docs/nonograms/SPEC.md, "Налаштування").
+// Menu: language; the settings approved on 25.11 — a menu where everybody fits the game to themselves (playing and look),
+// the sound (28.11); installing; clearing progress; statistics for each size, of the pictures in colour apart
+// ("Кольорові малюнки"); about the game and the "Made by way1ong" line (docs/nonograms/SPEC.md, "Налаштування").
 import { h } from '../../../shared/ui/dom.ts';
 import { updateLine } from '../../../shared/ui/update-view.ts';
 import { install, installWay } from '../../../shared/ui/install.ts';
@@ -81,6 +81,7 @@ export function createMenuDialog(): { el: HTMLDialogElement; open(content: MenuC
         toggle(s.mistakes, settings.mistakes, (on) => actions.set({ mistakes: on })),
         toggle(s.autoCross, settings.autoCross, (on) => actions.set({ autoCross: on })),
         toggle(s.time, settings.time, (on) => actions.set({ time: on })),
+        toggle(s.sound, settings.sound, (on) => actions.set({ sound: on })),
         canVibrate() ? toggle(s.vibration, settings.vibration, (on) => actions.set({ vibration: on })) : null,
       ];
       const look = [

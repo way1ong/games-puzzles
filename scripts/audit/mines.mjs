@@ -4,7 +4,7 @@
 // field before and after its first place, the player's own size (its choice and a field of it), a field of the day;
 // phones on their side; large system text; the keyboard; a field to the end by the hints.
 import { join } from 'node:path';
-import { LOOKS, SIZES, checkFocusVisible, inspectScreen, watch } from './common.mjs';
+import { LOOKS, SIZES, checkClearMidGame, checkFocusVisible, inspectScreen, watch } from './common.mjs';
 
 /**
  * The cells: at least 24 px (the WCAG 2.2 AA minimum) in any view the game opens by itself (zoomed in on a phone);
@@ -257,6 +257,36 @@ export async function audit({ browser, origin, axe, fail, shots }) {
     await ctx.close();
   }
 
+  // «New field» in the middle of a field (found 29.11: the same field opened again, and counted as played at every
+  // press — leaving it saved it once more after it was dropped): five minutes of play on a fake clock, then N twice
+  // opens another field, with no time, and the field left counts as played once
+  {
+    const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, locale: 'en-GB', isMobile: true, hasTouch: true });
+    await ctx.addInitScript((key) => {
+      if (!localStorage.getItem(key)) localStorage.setItem(key, JSON.stringify({ time: true }));
+    }, `${STORE}settings`);
+    const page = await ctx.newPage();
+    watch(page, 'mines new field', origin, fail);
+    await page.clock.install();
+    await openField(page, 'easy');
+    // a safe move by the hint: the field is begun
+    await page.keyboard.press('h');
+    await page.keyboard.press('h');
+    await page.clock.fastForward('05:00');
+    const before = await saved(page, 'play:easy');
+    if (!/^5:0\d$/.test((await page.textContent('.info__time')).trim())) fail(`mines new field: the clock did not run (${await page.textContent('.info__time')})`);
+    await page.keyboard.press('n');
+    await page.keyboard.press('n');
+    await page
+      .waitForFunction(() => /^0:0\d$/.test(document.querySelector('.info__time')?.textContent.trim() ?? ''), null, { timeout: 10000 })
+      .catch(async () => fail(`mines new field: the new field began with the time of the one left (${await page.textContent('.info__time')})`));
+    const after = await saved(page, 'play:easy');
+    if (!after || after.seed === before?.seed) fail('mines new field: the same field opened again');
+    const stats = await page.evaluate((key) => JSON.parse(localStorage.getItem(key)), `${STORE}stats`);
+    if (stats?.easy?.played !== 1) fail(`mines new field: the field left did not count as played once (${JSON.stringify(stats?.easy)})`);
+    await ctx.close();
+  }
+
   // the keyboard, and one field to the end by the hints
   {
     const ctx = await browser.newContext({ viewport: { width: 1366, height: 768 }, locale: 'en-GB' });
@@ -279,5 +309,16 @@ export async function audit({ browser, origin, axe, fail, shots }) {
     await check(page, 'cleared, the window closed');
     await ctx.close();
   }
-  return `${SIZES.length} sizes × ${LOOKS.length} looks, phones on their side, large text, keyboard, a field to the end`;
+  // «Clear progress» in the middle of a game starts the time again (found 29.11)
+  await checkClearMidGame(browser, {
+    game: 'mines',
+    origin,
+    fail,
+    start: async (page) => {
+      await page.goto(`${base}#easy`);
+      await page.waitForSelector('.cell.is-open');
+      await page.waitForTimeout(250);
+    },
+  });
+  return `${SIZES.length} sizes × ${LOOKS.length} looks, phones on their side, large text, keyboard, a field to the end, clear progress mid-game`;
 }

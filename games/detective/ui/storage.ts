@@ -25,11 +25,13 @@ function write(key: string, value: unknown): void {
 export interface Settings {
   lang: string | null;
   big: boolean;
+  /** Sound (decision of 28.11): off by default (rule 6). */
+  sound: boolean;
 }
 
 export function loadSettings(): Settings {
   const s = read<Partial<Settings>>('settings') ?? {};
-  return { lang: typeof s.lang === 'string' ? s.lang : null, big: s.big === true };
+  return { lang: typeof s.lang === 'string' ? s.lang : null, big: s.big === true, sound: s.sound === true };
 }
 
 export function saveSettings(settings: Settings): void {

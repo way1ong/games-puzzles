@@ -1,5 +1,5 @@
-// Browser audit of Blocks: every size and look, the modes, the menu, the large mode, phones on their side, large
-// system text, the keyboard.
+// Browser audit of Blocks: every size and look, the modes, the menu, the large mode and the sound, phones on their
+// side, large system text, the keyboard.
 import { join } from 'node:path';
 import { LOOKS, SIZES, checkFocusVisible, inspectScreen, watch } from './common.mjs';
 
@@ -41,12 +41,13 @@ export async function audit({ browser, origin, axe, fail, shots }) {
       }
       await page.locator('.icon-btn').click();
       await check(page, `${label} menu`);
-      await page.locator('dialog[open] input[type=checkbox]').first().check();
+      // the boxes: the large mode, the sound
+      for (const n of [0, 1]) await page.locator('dialog[open] input[type=checkbox]').nth(n).check();
       // the drawn look (the simple one is the default), in both themes: English light, Hungarian dark
       const drawn = DRAWN[locale];
       if (drawn) await page.locator('dialog[open] .choices__btn', { hasText: drawn }).click();
       await page.locator('dialog[open] .btn--primary').click();
-      await check(page, `${label} large mode${drawn ? ', drawn look' : ''}`);
+      await check(page, `${label} large mode, sound${drawn ? ', drawn look' : ''}`);
       if (shots) await page.screenshot({ path: join(shots, `blocks-${width}x${height}-${locale}-${colorScheme}.png`) });
       await ctx.close();
     }

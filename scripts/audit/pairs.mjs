@@ -1,9 +1,9 @@
 // Browser audit of Pairs: every size and look — the start screen, a level, a pair taken, a blocked tile tapped,
-// a hint, the menu with the widest settings (the time, the large mode), the biggest layout, the layout of the day;
-// phones on their side, also with no pair left and the hint's "undo N moves"; large system text; the keyboard; a
-// layout played to the end.
+// a hint, the menu with the widest settings (the time, the sound, the large mode), the biggest layout, the layout of
+// the day; phones on their side, also with no pair left and the hint's "undo N moves"; large system text; the
+// keyboard; a layout played to the end.
 import { join } from 'node:path';
-import { LOOKS, SIZES, checkFocusVisible, inspectScreen, watch } from './common.mjs';
+import { LOOKS, SIZES, checkClearMidGame, checkFocusVisible, inspectScreen, watch } from './common.mjs';
 
 /**
  * Tiles: on a phone held upright from 360 px across, and on one on its side from 360 px high, a free tile is at
@@ -144,20 +144,21 @@ export async function audit({ browser, origin, axe, fail, shots }) {
       }
       await page.keyboard.press('h');
       await check(page, `${label} hint`);
-      // the widest settings: the time and the large mode; one shuffle a layout — the button tells how many are left
+      // the widest settings: the time, the sound and the large mode; one shuffle a layout — the button tells how many
+      // are left
       await page.locator('.top .icon-btn').nth(1).click();
       await check(page, `${label} menu`);
-      for (const n of [2, 3]) await page.locator('dialog[open] input[type=checkbox]').nth(n).check();
+      for (const n of [2, 3, 4]) await page.locator('dialog[open] input[type=checkbox]').nth(n).check();
       await shuffleLimit(page, 1);
       await page.locator('dialog[open] .dialog__actions .btn--primary').click();
-      await check(page, `${label} large mode, time`);
+      await check(page, `${label} large mode, time, sound`);
       await shot(page, `${width}x${height}-${locale}-${colorScheme}`);
       // the biggest layout, with the large mode and without
       await openLevel(page, BIG_LEVEL);
       await check(page, `${label} biggest layout, large mode`);
       await roomy(page, `${label} biggest layout, large mode`);
       await page.locator('.top .icon-btn').nth(1).click();
-      await page.locator('dialog[open] input[type=checkbox]').nth(3).uncheck();
+      await page.locator('dialog[open] input[type=checkbox]').nth(4).uncheck();
       await page.locator('dialog[open] .dialog__actions .btn--primary').click();
       await check(page, `${label} biggest layout`);
       await roomy(page, `${label} biggest layout`);
@@ -208,10 +209,10 @@ export async function audit({ browser, origin, axe, fail, shots }) {
     await page.keyboard.press('h');
     await side('hint');
     await page.locator('.top .icon-btn').nth(1).click();
-    for (const n of [2, 3]) await page.locator('dialog[open] input[type=checkbox]').nth(n).check();
+    for (const n of [2, 3, 4]) await page.locator('dialog[open] input[type=checkbox]').nth(n).check();
     await page.locator('dialog[open] .dialog__actions .btn--primary').click();
     await openLevel(page, BIG_LEVEL);
-    await side('biggest layout, large mode, time');
+    await side('biggest layout, large mode, time, sound');
     // no pair left: the poorest pairs on the levels from 31 on, until one is left with none
     let stuck = false;
     for (let level = 31; level < 50 && !stuck; level++) {
@@ -299,5 +300,16 @@ export async function audit({ browser, origin, axe, fail, shots }) {
     await shot(page, 'cleared');
     await ctx.close();
   }
-  return `${SIZES.length} sizes × ${LOOKS.length} looks, the biggest layout, phones on their side (no pair left too), large text, keyboard, a layout to the end`;
+  // «Clear progress» in the middle of a game starts the time again (found 29.11)
+  await checkClearMidGame(browser, {
+    game: 'pairs',
+    origin,
+    fail,
+    start: async (page) => {
+      await page.goto(`${base}#level`);
+      await page.waitForSelector('.tile');
+      await page.waitForTimeout(250);
+    },
+  });
+  return `${SIZES.length} sizes × ${LOOKS.length} looks, the biggest layout, phones on their side (no pair left too), large text, keyboard, a layout to the end, clear progress mid-game`;
 }

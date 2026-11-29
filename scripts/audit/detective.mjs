@@ -1,9 +1,9 @@
 // Browser audit of Detective: a whole story case on every size and look (the list of cases, the story, the
-// room, a hint, every thing found, the suspects, a wrong and a right name, the end), the menu and the large
-// mode, the night case, every other story case from the story to the end (a harder case — by naming a reason
-// for everybody set aside; the harder case again on every size and look), every room of free search, the
-// case of the day, a saved game after a reload, the keyboard, large system text; phones on their side (a case and
-// a harder one to the end, nothing to scroll while the room is looked over). And the drawings
+// room, a hint, every thing found, the suspects, a wrong and a right name, the end), the menu with the large
+// mode and the sound, the night case, every other story case from the story to the end with the sound on (a harder
+// case — by naming a reason for everybody set aside; the harder case again on every size and look), every room of
+// free search, the case of the day, a saved game after a reload, the keyboard, large system text; phones on their
+// side (a case and a harder one to the end, nothing to scroll while the room is looked over). And the drawings
 // themselves: in every case and room every thing stays inside its size and rests on its line.
 import { join } from 'node:path';
 import { LOOKS, SIZES, checkFocusVisible, inspectScreen, watch } from './common.mjs';
@@ -62,6 +62,16 @@ export async function audit({ browser, origin, axe, fail, shots }) {
     for (const p of [...(await page.evaluate(inspectScreen, page.viewportSize().width)), ...(await axe(page))]) fail(`detective ${label}: ${p}`);
   };
   const touch = async (page, point, hasTouch) => (hasTouch ? page.touchscreen.tap(point.x, point.y) : page.mouse.click(point.x, point.y));
+  /**
+   * Before a page is loaded anew: the game's service worker has taken the page over (a load caught halfway makes the
+   * browser warn that the script it fetched ahead went unused — harmless for a player, noise here).
+   */
+  const settled = (page) =>
+    page.evaluate(() =>
+      navigator.serviceWorker.ready.then(
+        () => new Promise((done) => (navigator.serviceWorker.controller ? done(true) : navigator.serviceWorker.addEventListener('controllerchange', () => done(true), { once: true }))),
+      ),
+    );
 
   async function findEverything(page, hasTouch, label) {
     for (const thing of await thingsLeft(page)) {
@@ -169,7 +179,7 @@ export async function audit({ browser, origin, axe, fail, shots }) {
       await shot('1-cases');
 
       // the first story
-      await page.locator('.cases .case-card').first().click();
+      await page.locator('.case-card[data-kind="story"]').first().click();
       await page.waitForSelector('.intro');
       await check(page, `${label} story`);
       await page.locator('.intro .btn--primary').click();
@@ -232,20 +242,20 @@ export async function audit({ browser, origin, axe, fail, shots }) {
       await check(page, `${label} solved`);
       await shot('7-solved');
 
-      // the menu and the large mode
+      // the menu: every switch on — the large mode and the sound
       await page.locator('.top .icon-btn').last().click();
       await page.waitForSelector('dialog[open]');
       await check(page, `${label} menu`);
-      await page.locator('dialog[open] input[type=checkbox]').first().check();
+      for (const box of await page.locator('dialog[open] input[type=checkbox]').all()) await box.check();
       await page.locator('dialog[open] .btn--primary').click();
-      await check(page, `${label} large mode, solved`);
+      await check(page, `${label} large mode, sound, solved`);
       await page.locator('.result .btn--primary').click();
       await page.waitForSelector('.case-card');
       await check(page, `${label} large mode, cases`);
       if ((await page.locator('.badge--solved').count()) !== 1) fail(`detective ${label}: the solved case is not marked in the list`);
 
       // the night case in the large mode: the room and the things
-      await page.locator('.cases .case-card').nth(1).click();
+      await page.locator('.case-card[data-kind="story"]').nth(1).click();
       await page.locator('.intro .btn--primary').click();
       await page.waitForSelector('.room__scroll .scene');
       await page.waitForFunction(() => Number(document.querySelector('.room__scroll .scene').getAttribute('width')) > 0);
@@ -268,8 +278,12 @@ export async function audit({ browser, origin, axe, fail, shots }) {
     watch(page, `detective ${label}`, origin, fail);
     await page.goto(base);
     await page.waitForSelector('.case-card');
-    stories = await page.locator('.cases').first().locator('.case-card').count();
-    searches = await page.locator('.cases').nth(1).locator('.case-card').count();
+    // the sound on (the menu's second switch): every case below plays its sounds too
+    await page.locator('.top .icon-btn').last().click();
+    await page.locator('dialog[open] input[type=checkbox]').nth(1).check();
+    await page.locator('dialog[open] .btn--primary').click();
+    stories = await page.locator('.case-card[data-kind="story"]').count();
+    searches = await page.locator('[data-kind="search"]').count();
     const openRoom = async () => {
       await page.waitForSelector('.room__scroll .scene');
       await page.waitForFunction(() => Number(document.querySelector('.room__scroll .scene').getAttribute('width')) > 0);
@@ -277,7 +291,7 @@ export async function audit({ browser, origin, axe, fail, shots }) {
     // the first two stories are played above on every size
     for (let i = 2; i < stories; i++) {
       const name = `${label} ${i + 1}`;
-      await page.locator('.cases').first().locator('.case-card').nth(i).click();
+      await page.locator('.case-card[data-kind="story"]').nth(i).click();
       await page.waitForSelector('.intro');
       await check(page, `${name} story`);
       await page.locator('.intro .btn--primary').click();
@@ -306,7 +320,7 @@ export async function audit({ browser, origin, axe, fail, shots }) {
     }
     if ((await page.locator('.badge--solved').count()) !== Math.max(0, stories - 2)) fail(`detective ${label}: not every story played here is marked solved`);
     for (let i = 0; i < searches; i++) {
-      await page.locator('.cases').nth(1).locator('.case-card').nth(i).click();
+      await page.locator('[data-kind="search"]').nth(i).click();
       await openRoom();
       await check(page, `${label} search ${i + 1}`);
       for (const p of await page.evaluate(inspectThings)) fail(`detective ${label} search ${i + 1}: ${p}`);
@@ -330,7 +344,7 @@ export async function audit({ browser, origin, axe, fail, shots }) {
       };
       await page.goto(base);
       await page.waitForSelector('.case-card');
-      await page.locator('.cases').first().locator('.case-card').nth(which).click();
+      await page.locator('.case-card[data-kind="story"]').nth(which).click();
       await page.waitForSelector('.intro');
       await check(page, `${label} story`);
       await shot('h1-story');
@@ -344,6 +358,7 @@ export async function audit({ browser, origin, axe, fail, shots }) {
         saved.stage = 'suspects';
         localStorage.setItem(key, JSON.stringify(saved));
       });
+      await settled(page);
       await page.reload();
       await page.waitForSelector('.people');
       await check(page, `${label} suspects`);
@@ -361,7 +376,7 @@ export async function audit({ browser, origin, axe, fail, shots }) {
     const page = await ctx.newPage();
     watch(page, `detective ${label}`, origin, fail);
     await page.goto(base);
-    await page.locator('.home__part .case-card').first().click();
+    await page.locator('.case-card[data-kind="daily"]').click();
     await page.waitForSelector('.intro');
     await page.locator('.intro .btn--primary').click();
     await page.waitForSelector('.room__scroll .scene');
@@ -370,6 +385,7 @@ export async function audit({ browser, origin, axe, fail, shots }) {
     const [first, second] = await thingsLeft(page);
     for (const thing of [first, second]) await page.touchscreen.tap(...Object.values(await bringThing(page, thing)));
     await page.waitForFunction(() => document.querySelectorAll('.thing-chip.is-found').length === 2);
+    await settled(page);
     await page.reload();
     await page.waitForSelector('.room__scroll .scene');
     if ((await foundCount(page)) !== 2) fail(`detective ${label}: the saved game did not come back after a reload`);
@@ -389,7 +405,7 @@ export async function audit({ browser, origin, axe, fail, shots }) {
     await page.waitForSelector('.home__streak');
 
     // free search: no story, ends with the last thing, "once more" hides the things anew
-    await page.locator('.home__part').nth(2).locator('.case-card').first().click();
+    await page.locator('[data-kind="search"]').first().click();
     await page.waitForSelector('.room__scroll .scene');
     await page.waitForFunction(() => Number(document.querySelector('.room__scroll .scene').getAttribute('width')) > 0);
     const placesOf = () => page.evaluate(() => [...document.querySelectorAll('.room__scroll [data-thing]')].map((e) => `${e.getAttribute('data-thing')}@${e.getAttribute('transform')}`).sort().join());
@@ -412,7 +428,7 @@ export async function audit({ browser, origin, axe, fail, shots }) {
     await page.goto(base);
     await page.waitForSelector('.case-card');
     await checkFocusVisible(page, 7, fail, 'detective keyboard, cases');
-    await page.locator('.cases .case-card').first().focus();
+    await page.locator('.case-card[data-kind="story"]').first().focus();
     await page.keyboard.press('Enter');
     await page.waitForSelector('.intro');
     await page.locator('.intro .btn--primary').focus();
@@ -484,7 +500,7 @@ export async function audit({ browser, origin, axe, fail, shots }) {
     await page.goto(base);
     await page.waitForSelector('.case-card');
     await check(page, `${label} cases`);
-    await page.locator('.cases .case-card').first().click();
+    await page.locator('.case-card[data-kind="story"]').first().click();
     await page.waitForSelector('.intro');
     await check(page, `${label} story`);
     await shot('1-story');
@@ -530,7 +546,7 @@ export async function audit({ browser, origin, axe, fail, shots }) {
       // a harder case from its suspects to the end (its room is the same as above)
       await page.locator('.result .btn--primary').click();
       await page.waitForSelector('.case-card');
-      await page.locator('.cases').first().locator('.case-card').nth(harder.at(-1)).click();
+      await page.locator('.case-card[data-kind="story"]').nth(harder.at(-1)).click();
       await page.waitForSelector('.intro');
       await check(page, `${label} harder story`);
       await page.locator('.intro .btn--primary').click();
@@ -542,6 +558,7 @@ export async function audit({ browser, origin, axe, fail, shots }) {
         saved.stage = 'suspects';
         localStorage.setItem(key, JSON.stringify(saved));
       });
+      await settled(page);
       await page.reload();
       await page.waitForSelector('.people');
       await check(page, `${label} harder suspects`);
@@ -572,7 +589,7 @@ export async function audit({ browser, origin, axe, fail, shots }) {
     await page.goto(base);
     await page.waitForSelector('.case-card');
     await check(page, `${label} cases`);
-    await page.locator('.cases .case-card').first().click();
+    await page.locator('.case-card[data-kind="story"]').first().click();
     await page.waitForSelector('.intro');
     await check(page, `${label} story`);
     await page.locator('.intro .btn--primary').click();
