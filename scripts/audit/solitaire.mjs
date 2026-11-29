@@ -496,13 +496,29 @@ export async function audit({ browser, origin, axe, fail, shots }) {
   }
 
   // "New deal" in the middle of a deal deals anew (found 28.11: Spider opened the same deal again, saved once more as it
-  // was left) — Spider after the stock dealt, FreeCell after a card played; N twice (the second press deals)
+  // was left) — Spider after the stock dealt, FreeCell after a card played; N twice (the second press deals). And with
+  // no time of the deal left behind (found 29.11: Klondike's new deal went on with the clock of the one left): a fake
+  // clock runs five minutes of play first.
   {
     const ctx = await browser.newContext({ viewport: { width: 1366, height: 768 }, locale: 'en-GB' });
+    await ctx.addInitScript((key) => {
+      if (!localStorage.getItem(key)) localStorage.setItem(key, JSON.stringify({ time: true }));
+    }, `${STORE}settings`);
     const page = await ctx.newPage();
     watch(page, 'solitaire new deal', origin, fail);
     const seedOf = (key) => page.evaluate((k) => JSON.parse(localStorage.getItem(k) ?? 'null')?.play?.seed ?? null, `${STORE}${key}`);
+    await page.clock.install();
     await page.goto(base);
+    await page.waitForSelector('.pick');
+    await openDeal(page);
+    await page.locator('.slot--stock').click();
+    await page.clock.fastForward('05:00');
+    if (!/^5:0\d$/.test((await page.textContent('.info__time')).trim())) fail(`solitaire new deal: Klondike's clock did not run (${await page.textContent('.info__time')})`);
+    await page.keyboard.press('n');
+    await page.keyboard.press('n');
+    await page.waitForFunction(() => /^0:0\d$/.test(document.querySelector('.info__time')?.textContent.trim() ?? ''), null, { timeout: 10000 })
+      .catch(async () => fail(`solitaire new deal: Klondike's new deal began with the time of the one left (${await page.textContent('.info__time')})`));
+    await page.locator('.top .icon-btn').first().click();
     await page.waitForSelector('.pick');
     await openSpider(page);
     const spiderBefore = await seedOf('spider:1');

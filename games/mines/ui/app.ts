@@ -583,10 +583,12 @@ export function startApp(root: HTMLElement): void {
     }
     if (begun) store.saveStats(recordPlayed(store.loadStats(), game.level));
     const { level, route } = open;
+    // The field is left first: leaving saves it (its time), and a field saved after it was dropped would open again
+    // in place of the new one (and count as played once more at the next «New field»).
+    leaveField();
     store.dropPlay(level, false);
     // the player's own size: its size is chosen again first (the last one ready)
     if (level === 'custom') {
-      leaveField();
       replaceRoute(CUSTOM_SIZE_ROUTE);
       return;
     }

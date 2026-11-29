@@ -718,18 +718,22 @@ export function startApp(root: HTMLElement): void {
     finishing = window.setTimeout(tick, 0);
   }
 
-  /** A new ordinary deal: the unfinished one is counted as played. */
+  /**
+   * A new ordinary deal: the unfinished one is counted as played. It is left first, as in Spider and FreeCell: leaving
+   * stops its clock and saves it, which is then dropped — so the new deal starts with no time.
+   */
   function dealNow(): void {
     if (!slot) return;
     endDialog.el.close();
     const draw = slot.draw;
     if (game && !game.done) store.saveStats(recordLeft(store.loadStats(), game));
-    store.dropPlay({ daily: false, draw });
     if (slot.daily) {
+      store.dropPlay({ daily: false, draw });
       openRoute('play');
       return;
     }
-    slot = null;
+    leaveGame();
+    store.dropPlay({ daily: false, draw });
     openSlot({ daily: false, draw });
   }
 

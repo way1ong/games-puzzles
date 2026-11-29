@@ -610,13 +610,17 @@ export function startApp(root: HTMLElement): void {
     );
   }
 
+  /**
+   * A new puzzle of a level. The one open of that level is left first: leaving stops its clock and saves it, which is
+   * then dropped — so the new puzzle starts with no time and nothing of the old one comes back.
+   */
   function newPuzzle(s: Slot): void {
     if (s.daily) return;
+    const here = slot !== null && slot.level === s.level && !slot.daily;
+    if (here) leaveGame();
     store.dropGame(s);
-    if (slot && slot.level === s.level && !slot.daily) {
-      slot = null;
-      openSlot(s);
-    } else openRoute(routeOf(s));
+    if (here) openSlot(s);
+    else openRoute(routeOf(s));
   }
 
   // ---------- menu ----------
