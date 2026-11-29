@@ -6,6 +6,7 @@ import { updateLine } from '../../../shared/ui/update-view.ts';
 import { dict, LANGS, type Dict } from './i18n.ts';
 import { install, installWay } from '../../../shared/ui/install.ts';
 import type { Look, Settings } from './storage.ts';
+import { screenSizes } from './screen-sizes.ts';
 
 /**
  * Vibration only where it can work: the phone supports it and the game is not shown inside another site's
@@ -86,6 +87,9 @@ export function createMenuDialog(): { el: HTMLDialogElement; open(d: Dict, lang:
 
       const site = BLOCKS.links.site;
       const credit = site ? h('a', { href: site }, d.about.credit) : h('span', {}, d.about.credit);
+      // Temporary (29.11): what the phone reports about its screen — see screen-sizes.ts.
+      const app = document.getElementById('app');
+      const sizes = app ? h('p', { class: 'dialog__note', 'aria-hidden': 'true' }, screenSizes(app)) : null;
       const close = h('button', { class: 'btn btn--primary', type: 'button' }, d.actions.close);
       close.addEventListener('click', () => el.close());
 
@@ -110,6 +114,7 @@ export function createMenuDialog(): { el: HTMLDialogElement; open(d: Dict, lang:
           h('p', {}, d.app.hint),
           h('p', { class: 'dialog__note' }, d.about.keys),
           h('p', { class: 'dialog__credit' }, credit),
+          sizes,
           h('div', { class: 'dialog__actions' }, close),
         ),
       );
