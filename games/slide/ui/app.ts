@@ -713,11 +713,15 @@ export function startApp(root: HTMLElement): void {
           redraw();
         },
         clearProgress() {
+          // The game open is left first: leaving stops its clock and saves it — saved after the clearing, it would
+          // outlive it.
+          const was = open;
+          leaveGame();
           store.clearAll();
           tipDone.fifteen = false;
           tipDone.unblock = false;
           tipDone.box = false;
-          if (open) openGame(open);
+          if (was) openGame(was);
           else show();
         },
       },

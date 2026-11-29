@@ -710,9 +710,13 @@ export function startApp(root: HTMLElement): void {
           redraw();
         },
         clearProgress() {
+          // The puzzle open is left first: leaving stops its clock and saves it — saved after the clearing, it would
+          // outlive it (a free puzzle cleared asks for its picture again).
+          const was = open;
+          leaveGame();
           store.clearAll();
           tipDone = false;
-          if (open) openGame(open);
+          if (was) openGame(was);
           else show();
         },
       },

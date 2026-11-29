@@ -3,7 +3,7 @@
 // the day; phones on their side, also with no pair left and the hint's "undo N moves"; large system text; the
 // keyboard; a layout played to the end.
 import { join } from 'node:path';
-import { LOOKS, SIZES, checkFocusVisible, inspectScreen, watch } from './common.mjs';
+import { LOOKS, SIZES, checkClearMidGame, checkFocusVisible, inspectScreen, watch } from './common.mjs';
 
 /**
  * Tiles: on a phone held upright from 360 px across, and on one on its side from 360 px high, a free tile is at
@@ -300,5 +300,16 @@ export async function audit({ browser, origin, axe, fail, shots }) {
     await shot(page, 'cleared');
     await ctx.close();
   }
-  return `${SIZES.length} sizes × ${LOOKS.length} looks, the biggest layout, phones on their side (no pair left too), large text, keyboard, a layout to the end`;
+  // «Clear progress» in the middle of a game starts the time again (found 29.11)
+  await checkClearMidGame(browser, {
+    game: 'pairs',
+    origin,
+    fail,
+    start: async (page) => {
+      await page.goto(`${base}#level`);
+      await page.waitForSelector('.tile');
+      await page.waitForTimeout(250);
+    },
+  });
+  return `${SIZES.length} sizes × ${LOOKS.length} looks, the biggest layout, phones on their side (no pair left too), large text, keyboard, a layout to the end, clear progress mid-game`;
 }

@@ -6,7 +6,7 @@
 // system text; the keyboard; a deal of each played to the end; "New deal" in the middle of a deal deals anew.
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { LOOKS, SIZES, checkFocusVisible, inspectScreen, watch } from './common.mjs';
+import { LOOKS, SIZES, checkClearMidGame, checkFocusVisible, inspectScreen, watch } from './common.mjs';
 
 /**
  * Cards: on a phone held upright from 360 px across a card is at least 44 px wide (docs/solitaire/SPEC.md, "Екрани й
@@ -539,5 +539,16 @@ export async function audit({ browser, origin, axe, fail, shots }) {
     if ((await seedOf('freecell:4')) === freeBefore) fail('solitaire new deal: FreeCell opened the same deal again');
     await ctx.close();
   }
-  return `${SIZES.length} sizes × ${LOOKS.length} looks, three a turn, Spider with one and four suits, FreeCell with four and two cells, phones on their side, large text, keyboard, a deal of each to the end, a new deal mid-game`;
+  // «Clear progress» in the middle of a game starts the time again (found 29.11)
+  await checkClearMidGame(browser, {
+    game: 'solitaire',
+    origin,
+    fail,
+    start: async (page) => {
+      await page.goto(`${base}#play`);
+      await page.waitForSelector('.table .card:not(.is-down)');
+      await page.waitForTimeout(250);
+    },
+  });
+  return `${SIZES.length} sizes × ${LOOKS.length} looks, three a turn, Spider with one and four suits, FreeCell with four and two cells, phones on their side, large text, keyboard, a deal of each to the end, a new deal mid-game, clear progress mid-game`;
 }

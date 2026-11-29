@@ -576,13 +576,14 @@ export function startApp(root: HTMLElement): void {
           redraw();
         },
         clearProgress() {
+          // The layout open is left first: leaving stops its clock and saves it, which the clearing then takes —
+          // so it opens again with no time.
+          const was = slot;
+          leaveGame();
           store.clearAll();
           tipDone = false;
-          if (slot) {
-            const s = slot;
-            slot = null;
-            openSlot(s);
-          } else renderHome();
+          if (was) openSlot(was);
+          else renderHome();
         },
       },
     );

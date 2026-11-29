@@ -2,7 +2,7 @@
 // with the widest settings (five tools, the time, the large mode, the sound), the daily puzzle; phones on their
 // side; large system text; the keyboard; one puzzle played to the end with the sound on.
 import { join } from 'node:path';
-import { LOOKS, SIZES, checkFocusVisible, inspectScreen, watch } from './common.mjs';
+import { LOOKS, SIZES, checkClearMidGame, checkFocusVisible, inspectScreen, watch } from './common.mjs';
 
 /**
  * Nine cells in a row cannot each be 44 px on a phone (a 360 px screen gives about 36): the cells are checked
@@ -223,5 +223,16 @@ export async function audit({ browser, origin, axe, fail, shots }) {
     await shot(page, 'solved');
     await ctx.close();
   }
-  return `${SIZES.length} sizes × ${LOOKS.length} looks, phones on their side, large text, keyboard, a puzzle to the end`;
+  // «Clear progress» in the middle of a game starts the time again (found 29.11)
+  await checkClearMidGame(browser, {
+    game: 'sudoku',
+    origin,
+    fail,
+    start: async (page) => {
+      await page.goto(`${base}#play-easy`);
+      await page.waitForSelector('.cell.is-given');
+      await page.waitForTimeout(250);
+    },
+  });
+  return `${SIZES.length} sizes × ${LOOKS.length} looks, phones on their side, large text, keyboard, a puzzle to the end, clear progress mid-game`;
 }

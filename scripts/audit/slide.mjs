@@ -8,7 +8,7 @@
 // day; phones on their side; large system text; the keyboard: the tiles and the pieces by the arrows, a slide and a
 // move by Enter, puzzles to the end by H.
 import { join } from 'node:path';
-import { LOOKS, SIZES, checkFocusVisible, inspectScreen, watch } from './common.mjs';
+import { LOOKS, SIZES, checkClearMidGame, checkFocusVisible, inspectScreen, watch } from './common.mjs';
 
 const STORE = 'way1ong-slide:v1:';
 
@@ -378,5 +378,19 @@ export async function audit({ browser, origin, axe, fail, shots }) {
     await page.keyboard.press('Escape');
     await ctx.close();
   }
-  return `${SIZES.length} sizes × ${LOOKS.length} looks (three modes), phones on their side, large text, keyboard, puzzles to the end`;
+  // «Clear progress» in the middle of a game starts the time again (found 29.11)
+  await checkClearMidGame(browser, {
+    game: 'slide',
+    origin,
+    fail,
+    start: async (page) => {
+      await page.goto(`${base}#levels`);
+      await page.waitForSelector('.tile, .piece');
+      await page.waitForTimeout(250);
+      // a move by the hint: the game is begun
+      await page.keyboard.press('h');
+      await page.keyboard.press('h');
+    },
+  });
+  return `${SIZES.length} sizes × ${LOOKS.length} looks (three modes), phones on their side, large text, keyboard, puzzles to the end, clear progress mid-game`;
 }

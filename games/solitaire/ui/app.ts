@@ -887,11 +887,14 @@ export function startApp(root: HTMLElement): void {
           redraw();
         },
         clearProgress() {
-          // Spider's and FreeCell's open deal is left first: leaving saves it, and it would outlive the clearing.
+          // The open deal is left first, of whichever kind: leaving stops its clock and saves it — saved after the
+          // clearing, it would outlive it (and a deal opened without leaving goes on with the old one's time).
           const open = spider.slot();
           const openFree = freecell.slot();
+          const was = slot;
           spider.leave();
           freecell.leave();
+          leaveGame();
           store.clearAll();
           tipDone = false;
           if (open) {
@@ -904,11 +907,8 @@ export function startApp(root: HTMLElement): void {
             renderFreeCell();
             return;
           }
-          if (slot) {
-            const s = slot;
-            slot = null;
-            openSlot(s);
-          } else renderHome();
+          if (was) openSlot(was);
+          else renderHome();
         },
       },
     );

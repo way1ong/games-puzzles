@@ -4,7 +4,7 @@
 // field before and after its first place, the player's own size (its choice and a field of it), a field of the day;
 // phones on their side; large system text; the keyboard; a field to the end by the hints.
 import { join } from 'node:path';
-import { LOOKS, SIZES, checkFocusVisible, inspectScreen, watch } from './common.mjs';
+import { LOOKS, SIZES, checkClearMidGame, checkFocusVisible, inspectScreen, watch } from './common.mjs';
 
 /**
  * The cells: at least 24 px (the WCAG 2.2 AA minimum) in any view the game opens by itself (zoomed in on a phone);
@@ -309,5 +309,16 @@ export async function audit({ browser, origin, axe, fail, shots }) {
     await check(page, 'cleared, the window closed');
     await ctx.close();
   }
-  return `${SIZES.length} sizes × ${LOOKS.length} looks, phones on their side, large text, keyboard, a field to the end`;
+  // «Clear progress» in the middle of a game starts the time again (found 29.11)
+  await checkClearMidGame(browser, {
+    game: 'mines',
+    origin,
+    fail,
+    start: async (page) => {
+      await page.goto(`${base}#easy`);
+      await page.waitForSelector('.cell.is-open');
+      await page.waitForTimeout(250);
+    },
+  });
+  return `${SIZES.length} sizes × ${LOOKS.length} looks, phones on their side, large text, keyboard, a field to the end, clear progress mid-game`;
 }

@@ -695,16 +695,16 @@ export function startApp(root: HTMLElement): void {
           redraw();
         },
         clearProgress() {
+          // The picture open is left first: leaving stops its clock and saves it, which the clearing then takes —
+          // so it opens again with no time.
+          const was = open ? { picture: open.picture, daily: open.daily, route: open.route, colour: open.rules.colour !== null } : null;
+          leavePicture();
           store.clearAll();
           tipDone = false;
           colourTipDone = false;
           zoomTipDone = false;
-          if (open) {
-            const { picture, daily, route } = open;
-            const colour = open.rules.colour !== null;
-            open = null;
-            openPicture(picture, daily, colour, route);
-          } else show();
+          if (was) openPicture(was.picture, was.daily, was.colour, was.route);
+          else show();
         },
       },
     );

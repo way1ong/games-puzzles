@@ -706,14 +706,15 @@ export function startApp(root: HTMLElement): void {
           redraw();
         },
         clearProgress() {
+          // The field open is left first: leaving stops its clock and saves it — saved after the clearing, it would
+          // outlive it. Then it opens again, cleared.
+          const was = open;
+          leaveField();
           store.clearAll();
           tipDone = false;
           zoomTipDone = false;
-          if (open) {
-            const { level, daily, route } = open;
-            open = null;
-            openField(level, daily, route);
-          } else show();
+          if (was) openField(was.level, was.daily, was.route);
+          else show();
         },
       },
     );

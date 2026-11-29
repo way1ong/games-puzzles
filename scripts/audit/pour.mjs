@@ -4,7 +4,7 @@
 // to the end by the hints; phones on their side; large system
 // text; the keyboard: the bottles by the arrows, a pour by Enter, a level to the end by H.
 import { join } from 'node:path';
-import { LOOKS, SIZES, checkFocusVisible, inspectScreen, watch } from './common.mjs';
+import { LOOKS, SIZES, checkClearMidGame, checkFocusVisible, inspectScreen, watch } from './common.mjs';
 
 const STORE = 'way1ong-pour:v1:';
 
@@ -282,5 +282,19 @@ export async function audit({ browser, origin, axe, fail, shots }) {
     await check(page, 'solved, the window closed');
     await ctx.close();
   }
-  return `${SIZES.length} sizes × ${LOOKS.length} looks, phones on their side, large text, keyboard, own size, a level to the end`;
+  // «Clear progress» in the middle of a game starts the time again (found 29.11)
+  await checkClearMidGame(browser, {
+    game: 'pour',
+    origin,
+    fail,
+    start: async (page) => {
+      await page.goto(`${base}#hard`);
+      await page.waitForSelector('.bottle');
+      await page.waitForTimeout(250);
+      // a move by the hint: the game is begun
+      await page.keyboard.press('h');
+      await page.keyboard.press('h');
+    },
+  });
+  return `${SIZES.length} sizes × ${LOOKS.length} looks, phones on their side, large text, keyboard, own size, a level to the end, clear progress mid-game`;
 }

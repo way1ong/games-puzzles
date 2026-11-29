@@ -6,7 +6,7 @@
 // go into its place, standing right it does; the keyboard: the tray by the arrows, a piece taken by Enter and put by
 // Enter on its place, H to the end.
 import { join } from 'node:path';
-import { LOOKS, SIZES, checkFocusVisible, inspectScreen, watch } from './common.mjs';
+import { LOOKS, SIZES, checkClearMidGame, checkFocusVisible, inspectScreen, watch } from './common.mjs';
 
 const STORE = 'way1ong-jigsaw:v1:';
 
@@ -327,5 +327,22 @@ export async function audit({ browser, origin, axe, fail, shots }) {
     await check(page, 'done, the window closed');
     await ctx.close();
   }
-  return `${SIZES.length} sizes × ${LOOKS.length} looks, 150 pieces, close-ups, phones on their side, large text, turned pieces, keyboard, puzzles to the end`;
+  // «Clear progress» in the middle of a game starts the time again (found 29.11)
+  await checkClearMidGame(browser, {
+    game: 'jigsaw',
+    origin,
+    fail,
+    time: '.top__time',
+    start: async (page) => {
+      await page.goto(`${base}#choose-easy`);
+      await page.waitForSelector('.choice');
+      await page.locator('.choice[data-picture="any"]').click();
+      await page.waitForSelector('.slot');
+      await page.waitForTimeout(250);
+      // a move by the hint: the game is begun
+      await page.keyboard.press('h');
+      await page.keyboard.press('h');
+    },
+  });
+  return `${SIZES.length} sizes × ${LOOKS.length} looks, 150 pieces, close-ups, phones on their side, large text, turned pieces, keyboard, puzzles to the end, clear progress mid-game`;
 }

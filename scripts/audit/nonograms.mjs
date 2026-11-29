@@ -4,7 +4,7 @@
 // (a chapter, a picture with a paint chosen and a cell painted, a hint, a busy one), the picture of the day; phones on
 // their side; large system text; the keyboard; a picture to the end by the hints.
 import { join } from 'node:path';
-import { LOOKS, SIZES, checkFocusVisible, inspectScreen, watch } from './common.mjs';
+import { LOOKS, SIZES, checkClearMidGame, checkFocusVisible, inspectScreen, watch } from './common.mjs';
 
 /**
  * The cells: at least 24 px (the WCAG 2.2 AA minimum) in any view the game opens by itself (zoomed in on a phone);
@@ -260,5 +260,16 @@ export async function audit({ browser, origin, axe, fail, shots }) {
     await check(page, 'solved, the window closed');
     await ctx.close();
   }
-  return `${SIZES.length} sizes × ${LOOKS.length} looks, colour pictures, phones on their side, large text, keyboard, a picture to the end`;
+  // «Clear progress» in the middle of a game starts the time again (found 29.11)
+  await checkClearMidGame(browser, {
+    game: 'nonograms',
+    origin,
+    fail,
+    start: async (page) => {
+      await page.goto(`${base}#p-heart-10`);
+      await page.waitForSelector('.cell');
+      await page.waitForTimeout(250);
+    },
+  });
+  return `${SIZES.length} sizes × ${LOOKS.length} looks, colour pictures, phones on their side, large text, keyboard, a picture to the end, clear progress mid-game`;
 }
