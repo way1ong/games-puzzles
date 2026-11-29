@@ -4,15 +4,26 @@
   display: flex;
   flex-direction: column;
   gap: 0.5rem;
-  /* As tall as the smallest screen the browser can show (svh), not the "current" one (dvh): on a phone the game
-     opened as an installed app was laid out taller than what is seen, and the page scrolled by itself
-     (29.11). A page that fits the smallest screen has nowhere to scroll. */
-  min-height: 100vh;
-  min-height: 100svh;
+  /* As tall as the smallest screen the browser can show (svh), not the "current" one (dvh), and never taller than
+     what the player really sees (--seen-h, shared/ui/steady.ts): on a phone the game opened as an installed app
+     was laid out taller than what is seen, and the page scrolled by itself (29.11). */
+  min-height: var(--screen-h, 100vh);
   max-width: 32rem;
   margin: 0 auto;
   padding: max(0.5rem, env(safe-area-inset-top)) max(0.75rem, env(safe-area-inset-right))
     max(0.75rem, env(safe-area-inset-bottom)) max(0.75rem, env(safe-area-inset-left));
+}
+
+@supports (height: 100svh) {
+  .app {
+    --screen-h: min(100svh, var(--seen-h, 100svh));
+  }
+}
+
+/* The game fits the screen (shared/ui/steady.ts): one finger does not scroll the page, two still zoom. */
+html.steady,
+html.steady body {
+  touch-action: pinch-zoom;
 }
 
 html.big .app {
@@ -362,8 +373,7 @@ html.dragging * {
     grid-template-rows: auto auto auto minmax(0, 1fr) auto;
     column-gap: 1.5rem;
     row-gap: 0.75rem;
-    height: 100vh;
-    height: 100svh;
+    height: var(--screen-h, 100vh);
     max-width: calc(100svh + 19.5rem);
   }
 
@@ -429,8 +439,7 @@ html.dragging * {
       grid-template-columns: minmax(0, 1fr) var(--right);
       grid-template-rows: auto auto auto minmax(min-content, 1fr) auto;
       gap: 0.375rem 1rem;
-      height: 100vh;
-      height: 100svh;
+      height: var(--screen-h, 100vh);
       max-width: 64rem;
       padding-top: max(0.375rem, env(safe-area-inset-top));
       padding-bottom: max(0.375rem, env(safe-area-inset-bottom));
