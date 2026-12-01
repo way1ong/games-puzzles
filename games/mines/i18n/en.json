@@ -131,7 +131,8 @@
     "new": "New field",
     "whole": "Whole field",
     "restart": "Start over",
-    "undoMove": "Undo the move"
+    "undoMove": "Undo the move",
+    "ask": "Tip"
   },
   "cell": {
     "label": "Row {row}, column {col}: {state}",

@@ -4,8 +4,7 @@
   display: flex;
   flex-direction: column;
   gap: 0.5rem;
-  min-height: 100vh;
-  min-height: 100dvh;
+  min-height: var(--screen-h, 100vh);
   max-width: 32rem;
   margin: 0 auto;
   padding: max(0.5rem, env(safe-area-inset-top)) max(0.75rem, env(safe-area-inset-right))
@@ -331,7 +330,7 @@ html.big .crossword {
 /* The wheel fits the width and, on a short phone, the height too: the letters stay under the thumb. */
 .wheel {
   position: relative;
-  width: min(78vw, 17.5rem, 36dvh);
+  width: min(78vw, 17.5rem, calc(var(--screen-h, 100vh) * 0.36));
   aspect-ratio: 1;
   max-width: 100%;
   border-radius: 50%;
@@ -340,7 +339,7 @@ html.big .crossword {
 }
 
 html.big .wheel {
-  width: min(92vw, 22rem, 42dvh);
+  width: min(92vw, 22rem, calc(var(--screen-h, 100vh) * 0.42));
 }
 
 .wheel__ring {
@@ -796,8 +795,7 @@ html.big .field {
 
 @media (orientation: landscape) and (min-width: 36rem) and (max-height: 32rem) {
   .app:has(.field-play) {
-    height: 100vh;
-    height: 100dvh;
+    height: var(--screen-h, 100vh);
   }
 }
 
@@ -807,8 +805,7 @@ html.big .field {
   /* in the large mode too: there it makes everything bigger, never the page narrower */
   .app,
   html.big .app {
-    height: 100vh;
-    height: 100dvh;
+    height: var(--screen-h, 100vh);
     max-width: 64rem;
   }
 

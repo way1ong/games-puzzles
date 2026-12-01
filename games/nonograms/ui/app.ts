@@ -31,6 +31,7 @@ import type { Settings } from './storage.ts';
 import { pictureSvg } from './thumb.ts';
 import { clockText } from './time.ts';
 import { createToolsView } from './tools-view.ts';
+import { sideNote } from '../../../shared/ui/side-note.ts';
 import { colourSizeText, lineName, paintName, pictureName, pictureTitle, sizeText } from './words.ts';
 
 /** How often the shown time is updated, ms. */
@@ -122,7 +123,9 @@ export function startApp(root: HTMLElement): void {
   const note = h('div', { class: 'note' }, noteText, noteActions);
   const board = createBoardView({ preview: onPreview, commit: onCommit, tap: onTap, viewChanged, measured: render });
   const stage = h('div', { class: 'stage' }, board.el);
-  const tools = createToolsView({ mode: setMode, paint: setPaint, undo: takeBack, hint: askHint, whole: toggleWhole });
+  // On a phone on its side the word lies over the grid's edge: it can be put away and asked back.
+  const noteManners = sideNote(note, () => d.app.close);
+  const tools = createToolsView({ mode: setMode, paint: setPaint, undo: takeBack, hint: askHint, whole: toggleWhole, ask: askNote });
   const playView = h('div', { class: 'play' }, info, stage, note, tools.el);
 
   backBtn.addEventListener('click', goBack);
@@ -409,6 +412,8 @@ export function startApp(root: HTMLElement): void {
       }),
     );
     note.classList.toggle('is-empty', !now);
+    noteManners.drawn(now?.text ?? '');
+    playView.classList.toggle('is-done', g.done);
     tools.el.hidden = g.done;
     tools.render(
       {
@@ -422,6 +427,15 @@ export function startApp(root: HTMLElement): void {
       d,
     );
     noteByKeys();
+    noteManners.keepClear(board.el.querySelectorAll('.is-hint-fill, .is-hint-cross, .is-hint-cell, .is-hint-paint'));
+  }
+
+  /** The "?" tool: the word that was put away comes back; with nothing to say — how to play. */
+  function askNote(): void {
+    if (!open || !game) return;
+    if (!noteNow(preview ?? game)) message = open.rules.colour ? d.game.tipColour : d.game.tip;
+    noteManners.show();
+    render();
   }
 
   // ---------- moves ----------
