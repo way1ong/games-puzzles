@@ -76,7 +76,8 @@
     "cross": "Cross",
     "undo": "Undo",
     "hint": "Hint",
-    "whole": "Whole picture"
+    "whole": "Whole picture",
+    "ask": "Tip"
   },
   "hint": {
     "row": "Row {n}",
