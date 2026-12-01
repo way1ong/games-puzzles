@@ -4,8 +4,7 @@
   display: flex;
   flex-direction: column;
   gap: 0.5rem;
-  min-height: 100vh;
-  min-height: 100dvh;
+  min-height: var(--screen-h, 100vh);
   max-width: 36rem;
   margin: 0 auto;
   padding: max(0.5rem, env(safe-area-inset-top)) max(0.5rem, env(safe-area-inset-right))
@@ -21,8 +20,7 @@ html.big .app {
 
 /* A picture fills the screen's height: the grid takes what the rest leaves. */
 .app:has(> .content > .play) {
-  height: 100vh;
-  height: 100dvh;
+  height: var(--screen-h, 100vh);
 }
 
 /* ---------- top: back, name, menu ---------- */
@@ -743,7 +741,7 @@ html.big .album {
   /* in the large mode too: there it makes everything bigger, never the page narrower */
   .app,
   html.big .app {
-    max-width: calc(100dvh * 1.1 + 22rem);
+    max-width: calc(var(--screen-h, 100vh) * 1.1 + 22rem);
   }
 
   .play {
