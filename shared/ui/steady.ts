@@ -11,7 +11,7 @@
 // two fingers, the player moves the picture with one: no `steady` either.
 
 /** The height of the page the player sees, in CSS pixels. */
-export function seenHeight(): number {
+function seenHeight(): number {
   return window.visualViewport?.height ?? window.innerHeight;
 }
 
