@@ -19,6 +19,23 @@ html {
   text-size-adjust: 100%;
 }
 
+/* The height of the screen for a game's layout: the smallest screen the browser can show (svh), and never taller
+   than what the player really sees (--seen-h, kept by shared/ui/steady.ts). A game writes
+   `min-height: var(--screen-h, 100vh)` (or `height:` where its layout fills the screen); `100dvh` is not used: an
+   installed game on Android was laid out 56 px taller than what was seen, and the page scrolled by itself (29.11). */
+@supports (height: 100svh) {
+  :root {
+    --screen-h: min(100svh, var(--seen-h, 100svh));
+  }
+}
+
+/* The game fits the screen (shared/ui/steady.ts): one finger does not scroll the page, two still zoom. A scrolling
+   box inside the game (a dialog, a list, a room) still scrolls under a finger. */
+html.steady,
+html.steady body {
+  touch-action: pinch-zoom;
+}
+
 /* The page's width as a query for the games' layouts of a phone on its side: two columns only while the screen
    is wide enough for the player's text size (a container's rem follows the page's text, a media query's not). */
 #app {
@@ -139,7 +156,7 @@ button {
 
 .dialog {
   width: min(28rem, calc(100% - 2rem));
-  max-height: calc(100dvh - 2rem);
+  max-height: calc(var(--screen-h, 100vh) - 2rem);
   padding: 0;
   border: 0;
   border-radius: 1rem;

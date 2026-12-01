@@ -2,7 +2,7 @@
 //
 // On a phone the browser may lay the page out taller than what the player sees (an installed game on Android was
 // laid out 56 px taller, 29.11): then the page has room to scroll, and a finger that slides over the board pushes
-// the game up and down. Two guards, both in the page's own style (see `.app` and `html.steady` in the game's CSS):
+// the game up and down. Two guards, both in the page's own style (shared/styles/ui.css: --screen-h, html.steady):
 //   --seen-h on <html>  the height the player really sees, so the game is never laid out taller than that;
 //   html.steady         the game fits what is seen, so one finger does not scroll the page (two still zoom);
 //                       if the page is scrolled all the same (the browser kept an old position, a focus moved it),
