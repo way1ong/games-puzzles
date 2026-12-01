@@ -481,6 +481,12 @@ html.big .app {
   color: var(--on-accent);
 }
 
+/* Seen only on a phone on its side (below): the "?" tool, and the tick that "Do it" wears there instead of its word. */
+.tool--ask,
+.tool .sign--ready {
+  display: none;
+}
+
 /* "Do it" while a hint is shown; after a mine, what follows it — the first of the row. */
 .tool.is-ready,
 .tool--main {
@@ -601,13 +607,16 @@ html.big .app {
       column-gap: 1.5rem;
     }
 
+    /* The field takes all the width it can (decision of 01.12): the side is two signs wide — back and the menu, the
+       mines left and the time, the tools as signs — and the word about the game lies over the field's edge next to
+       the side (shared/ui/side-note.ts: it can be put away, "?" brings it back, it never covers what a hint marks). */
     .app:has(> .content > .play) {
-      --side: clamp(11rem, 28vw, 15rem);
+      --side: 6rem;
       display: grid;
       grid-template-areas:
         'stage top'
         'stage info'
-        'stage note'
+        'stage .'
         'stage tools';
       grid-template-columns: minmax(0, 1fr) var(--side);
       grid-template-rows: auto auto minmax(0, 1fr) auto;
@@ -618,9 +627,23 @@ html.big .app {
       grid-template-areas:
         'top stage'
         'info stage'
-        'note stage'
+        '. stage'
         'tools stage';
       grid-template-columns: var(--side) minmax(0, 1fr);
+    }
+
+    /* The level's name is left to screen readers: back and the menu stand at the two ends. */
+    .app:has(> .content > .play) > .top {
+      justify-content: space-between;
+    }
+
+    .app:has(> .content > .play) > .top .top__name {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
     }
 
     .app:has(> .content > .play) > .top {
@@ -632,16 +655,70 @@ html.big .app {
       display: contents;
     }
 
+    /* The mines left and the time, one under the other; the field's size is in the level's name. */
     .play .info {
       grid-area: info;
+      flex-direction: column;
+      align-items: center;
+      gap: 0;
+      font-size: 0.875rem;
+      text-align: center;
     }
 
-    /* The note takes the room between the line about the field and the tools. */
+    .play .info__text {
+      display: none;
+    }
+
+    .play .info__left {
+      margin-inline-start: 0;
+    }
+
+    /* The word lies over the field, at its lower corner next to the side (`.is-up` — at the upper one, when it
+       would cover what a hint marks); put away, it is gone until "?" or a new word. */
     .play .note {
-      grid-area: note;
-      align-self: start;
+      z-index: 2;
+      grid-area: stage;
+      align-self: end;
+      justify-self: end;
+      flex-wrap: nowrap;
+      width: min(30rem, 100% - 0.75rem);
       min-height: 0;
-      max-height: 100%;
+      max-height: min(9.5rem, 100% - 0.75rem);
+      margin: 0.375rem;
+      padding-inline-end: 0.5rem;
+      border: 2px solid var(--line);
+      box-shadow: var(--shadow);
+      text-align: start;
+    }
+
+    html.left-hand .play .note {
+      justify-self: start;
+    }
+
+    .play .note.is-up {
+      align-self: start;
+    }
+
+    .play .note.is-away {
+      display: none;
+    }
+
+    .play .note__text {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .play .note__close {
+      display: grid;
+    }
+
+    /* The end of a field: the word with its buttons stays (there is nothing left to play under it). */
+    .play.is-done .note {
+      flex-wrap: wrap;
+    }
+
+    .play.is-done .note__close {
+      display: none;
     }
 
     .play .stage {
@@ -653,8 +730,7 @@ html.big .app {
       margin-inline: 0;
     }
 
-    /* The tools in two columns, as few rows as can be: open or flag across, then the hint and a new field side by
-       side, and the whole field across (alone, the hint goes across too). */
+    /* The tools in two columns of signs: open or flag across, then the hint, a new field, the whole field and "?". */
     .play .tools,
     .play .tools[data-count] {
       grid-area: tools;
@@ -667,20 +743,54 @@ html.big .app {
       grid-column: span 1;
     }
 
-    .play .tools[data-count='1'] > .tool,
-    .play .tools[data-count='3'] > .tool:last-child {
-      grid-column: 1 / -1;
-    }
-
     .play .tool,
     .play .tools.is-boom > .tool {
       min-height: 2.75rem;
       padding: 0.125rem 0.25rem;
-      font-size: min(0.9375rem, 8cqi);
+      font-size: 0.8125rem;
     }
 
+    /* Signs only: the words are left to screen readers (and to the keyboard's hints in the menu). */
+    .play .tool__label {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+
+    .play .tool--ask {
+      display: flex;
+    }
+
+    .play .tool--ask[hidden] {
+      display: none;
+    }
+
+    /* "Do it" wears a tick instead of the lamp. */
+    .play .tool.is-ready .sign {
+      display: none;
+    }
+
+    .play .tool.is-ready .sign--ready {
+      display: block;
+    }
+
+    /* After a mine the two ways on keep their words: a sign alone would not say enough. */
     .play .tools.is-boom > .tool {
       grid-column: 1 / -1;
+    }
+
+    .play .tools.is-boom .tool__label {
+      position: static;
+      width: auto;
+      height: auto;
+      overflow: visible;
+      clip-path: none;
+      white-space: normal;
+      overflow-wrap: anywhere;
+      text-align: center;
     }
   }
 }
