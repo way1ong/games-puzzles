@@ -2,13 +2,15 @@
 // over the board until pressed again), Zoom in / Whole board (only while the board can be zoomed), New (free play).
 import { h } from '../../../shared/ui/dom.ts';
 import type { Dict } from './i18n.ts';
-import { hintSign, newSign, pictureSign, wholeSign, zoomSign } from './icons.ts';
+import { askSign, checkSign, hintSign, newSign, pictureSign, wholeSign, zoomSign } from './icons.ts';
 
 export interface ToolActions {
   hint(): void;
   picture(): void;
   zoom(): void;
   fresh(): void;
+  /** Bring the word about the puzzle back (a phone on its side, where the word can be put away). */
+  ask(): void;
 }
 
 export interface ToolsState {
@@ -25,18 +27,25 @@ export interface ToolsState {
 }
 
 export function createToolsView(actions: ToolActions) {
-  const tool = (sign: SVGSVGElement, act: () => void) => {
+  const tool = (sign: SVGSVGElement, act: () => void, extra = '') => {
     const label = h('span', { class: 'tool__label' });
-    const b = h('button', { class: 'tool', type: 'button' }, sign, label);
+    const b = h('button', { class: `tool${extra ? ` ${extra}` : ''}`, type: 'button' }, sign, label);
     b.addEventListener('click', act);
     return { b, label };
   };
   const hint = tool(hintSign(), () => actions.hint());
+  // "Put it" has its own sign: on a phone on its side the buttons show signs only, and the word alone would not be seen
+  const putSign = checkSign();
+  putSign.classList.add('sign--ready');
+  hint.b.prepend(putSign);
   const picture = tool(pictureSign(), () => actions.picture());
   const zoom = tool(zoomSign(), () => actions.zoom());
   const fresh = tool(newSign(), () => actions.fresh());
+  // only on a phone on its side (the styles show it there): the word about the puzzle lies over the board's edge and
+  // can be put away — this brings it back
+  const ask = tool(askSign(), () => actions.ask(), 'tool--ask');
   const signs = { zoom: zoom.b.firstElementChild!, whole: wholeSign() };
-  const el = h('div', { class: 'tools', role: 'group' }, hint.b, picture.b, zoom.b, fresh.b);
+  const el = h('div', { class: 'tools', role: 'group' }, hint.b, picture.b, zoom.b, fresh.b, ask.b);
 
   return {
     el,
@@ -56,6 +65,7 @@ export function createToolsView(actions: ToolActions) {
       fresh.b.hidden = !state.fresh;
       fresh.label.textContent = d.tools.new;
       fresh.b.classList.toggle('is-armed', state.armed);
+      ask.label.textContent = d.tools.ask;
       el.dataset.count = String(2 + Number(state.whole !== null) + Number(state.fresh));
     },
   };

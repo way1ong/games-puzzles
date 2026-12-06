@@ -5,6 +5,7 @@
 import { localDateKey, streak } from '../../../shared/core/dates.ts';
 import type { ShareText } from '../../../shared/ui/copy.ts';
 import { h } from '../../../shared/ui/dom.ts';
+import { sideNote } from '../../../shared/ui/side-note.ts';
 import { createSounds } from '../../../shared/ui/sound.ts';
 import { offerUpdates } from '../../../shared/ui/update-view.ts';
 import { pictureSvg } from '../art/picture.ts';
@@ -119,7 +120,9 @@ export function startApp(root: HTMLElement): void {
   const note = h('div', { class: 'note' }, noteText, noteActions);
   const board = createBoardView({ tap: onBoardTap, key: onPlaceKey, escape: giveBack, viewChanged });
   const tray = createTrayView({ tap: onTrayTap, lift: onLift });
-  const tools = createToolsView({ hint: askHint, picture: togglePicture, zoom: toggleZoom, fresh: newPuzzle });
+  // On a phone on its side the word lies over the board's edge: it can be put away and asked back (decision of 01.12).
+  const noteManners = sideNote(note, () => d.app.close);
+  const tools = createToolsView({ hint: askHint, picture: togglePicture, zoom: toggleZoom, fresh: newPuzzle, ask: askNote });
   const drag = createDrag({
     cellPx: () => board.cellPx(),
     boardPoint: (x, y) => board.boardPoint(x, y),
@@ -405,6 +408,7 @@ export function startApp(root: HTMLElement): void {
     const n = noteContent(g);
     noteText.textContent = n.text;
     note.classList.toggle('is-empty', !n.text);
+    noteManners.drawn(n.text);
     noteActions.replaceChildren(
       ...n.actions.map((a) => {
         const b = h('button', { class: 'btn btn--ghost note__btn', type: 'button' }, a.label);
@@ -414,6 +418,16 @@ export function startApp(root: HTMLElement): void {
     );
     playView.classList.toggle('is-done', g.done);
     noteByKeys();
+    // lying over the board's edge, the word never covers the place a hint marks
+    noteManners.keepClear(board.el.querySelectorAll('.is-hint'));
+  }
+
+  /** The "?" tool: the word that was put away comes back; with nothing to say — how to play. */
+  function askNote(): void {
+    if (!game) return;
+    if (!noteContent(game).text) message = d.game.tip;
+    noteManners.show();
+    render();
   }
 
   function renderTools(): void {
