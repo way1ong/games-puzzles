@@ -849,6 +849,8 @@ html.big .app {
       );
       /* the word lies over the board's area (below): it is placed in it, not sized with it */
       position: relative;
+      /* the board's width is measured from the page's own width, whatever its edges (the test page's are wider) */
+      container-type: inline-size;
       display: grid;
       grid-template-areas:
         'board top'
@@ -926,13 +928,7 @@ html.big .app {
     /* The board: as tall as the screen, as wide as the picture then is — or the width the side leaves. */
     .play .board {
       grid-area: board;
-      width: min(
-        calc(var(--board-h) * var(--cols, 3) / var(--rows, 2)),
-        calc(
-          100cqw - max(0.5rem, env(safe-area-inset-left)) - max(0.5rem, env(safe-area-inset-right)) - 0.75rem -
-            var(--side-least)
-        )
-      );
+      width: min(calc(var(--board-h) * var(--cols, 3) / var(--rows, 2)), calc(100cqw - 0.75rem - var(--side-least)));
       height: var(--board-h);
       max-height: none;
       aspect-ratio: auto;
