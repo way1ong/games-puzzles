@@ -24,3 +24,6 @@ export const hintSign = (): SVGSVGElement =>
 export const wholeSign = (): SVGSVGElement => sign('<path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/><rect x="8.5" y="8.5" width="7" height="7" rx="1"/>');
 
 export const checkSign = (): SVGSVGElement => sign('<path d="M5 12.5l4.5 4.5L19 7.5"/>');
+
+/** A question mark in a ring: bring the game's word back (a phone on its side). */
+export const askSign = (): SVGSVGElement => sign('<circle cx="12" cy="12" r="8.5"/><path d="M9.6 9.6a2.5 2.5 0 1 1 3.6 2.3c-.8.4-1.2 1-1.2 1.9"/><path d="M12 16.8v.2"/>');

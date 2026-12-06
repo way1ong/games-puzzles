@@ -42,10 +42,12 @@ function inspectJigsaw() {
     }
     if (slots.length < Math.min(4, left)) out.push(`the tray holds only ${slots.length} piece(s) on a page`);
   }
-  // the board does not reach under the note, the tray or the buttons
+  // the board does not reach under the note, the tray or the buttons (on a phone on its side the note lies over the
+  // board's edge on purpose — it wears its cross there; what it must not cover is checked with the hint)
   for (const sel of ['.note', '.tray:not([hidden])', '.tools:not([hidden])']) {
     const el = document.querySelector(sel);
     if (!shown(el)) continue;
+    if (sel === '.note' && getComputedStyle(el.querySelector('.note__close')).display !== 'none') continue;
     const r = el.getBoundingClientRect();
     const overlap = Math.min(clip.right, r.right) - Math.max(clip.left, r.left) > 1 && Math.min(clip.bottom, r.bottom) - Math.max(clip.top, r.top) > 1;
     if (overlap && getComputedStyle(el).visibility !== 'hidden') out.push(`the board lies under ${sel}`);
@@ -226,6 +228,46 @@ export async function audit({ browser, origin, axe, fail, shots }) {
     await side('day');
     await page.keyboard.press('h');
     await side('day hint');
+    // the word lies over the board's edge: never over the place the hint marks; its cross puts it away, "?" brings
+    // it back; "Put it" wears a tick (the buttons show signs only)
+    const word = async () =>
+      page.evaluate(() => {
+        const note = document.querySelector('.note');
+        const seen = note.getClientRects().length > 0 && getComputedStyle(note).visibility !== 'hidden';
+        const box = note.getBoundingClientRect();
+        const marked = [...document.querySelectorAll('.board .is-hint')];
+        const covered = seen && marked.some((c) => { const r = c.getBoundingClientRect(); return Math.min(box.right, r.right) - Math.max(box.left, r.left) > 1 && Math.min(box.bottom, r.bottom) - Math.max(box.top, r.top) > 1; });
+        const signs = [...document.querySelector('.tools .tool').querySelectorAll('.sign')].map((s) => getComputedStyle(s).display);
+        return { seen, covered, marked: marked.length, text: note.querySelector('.note__text').textContent.trim(), tick: signs[0] !== 'none' && signs[1] === 'none' };
+      });
+    const said = await word();
+    if (!said.seen || !said.text) fail(`jigsaw ${label}: the hint's word is not seen`);
+    if (!said.marked) fail(`jigsaw ${label}: the hint marks no place`);
+    if (said.covered) fail(`jigsaw ${label}: the word covers the place the hint marks`);
+    if (!said.tick) fail(`jigsaw ${label}: "Put it" does not wear its tick`);
+    await page.locator('.note__close').click();
+    if ((await word()).seen) fail(`jigsaw ${label}: the cross does not put the word away`);
+    await check(page, `${label} the word put away`);
+    await page.locator('.tool--ask').click();
+    const back = await word();
+    if (!back.seen || back.text !== said.text) fail(`jigsaw ${label}: "?" does not bring the word back`);
+    // the lowest screens, to the end by the hints: every hint's word clear of its place; at the end the word and its
+    // way on stand in the side, the finished picture whole
+    if (height === 290) {
+      for (let guard = 0; guard < 250 && !(await page.$('dialog:has(#end-title)[open]')); guard++) {
+        await page.keyboard.press('h');
+        const m = await word();
+        if (m.marked && m.covered) {
+          fail(`jigsaw ${label}: a hint's word covers its place`);
+          break;
+        }
+      }
+      await page.waitForSelector('dialog:has(#end-title)[open]', { timeout: 30000 }).catch(() => fail(`jigsaw ${label}: no end window`));
+      await page.keyboard.press('Escape');
+      await page.waitForTimeout(200);
+      await check(page, `${label} the end`);
+      if (await page.evaluate(() => document.scrollingElement.scrollHeight - innerHeight > 1)) fail(`jigsaw ${label} the end: the page scrolls`);
+    }
     await newFree(page, 'hard');
     await side('hard');
     await shot(page, `side-${width}x${height}`);

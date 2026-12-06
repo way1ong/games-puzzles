@@ -5,7 +5,7 @@
 import { h } from '../../../shared/ui/dom.ts';
 import type { Mode } from '../core/play.ts';
 import { fmt, type Dict } from './i18n.ts';
-import { crossSign, fillSign, hintSign, undoSign, wholeSign } from './icons.ts';
+import { askSign, crossSign, fillSign, hintSign, undoSign, wholeSign } from './icons.ts';
 import { dress, type PaintLook } from './paint.ts';
 
 export interface ToolActions {
@@ -15,6 +15,8 @@ export interface ToolActions {
   undo(): void;
   hint(): void;
   whole(): void;
+  /** Bring the game's word back (a phone on its side, where the word can be put away). */
+  ask(): void;
 }
 
 export interface ToolsState {
@@ -47,7 +49,10 @@ export function createToolsView(actions: ToolActions): ToolsView {
   const undo = tool(undoSign(), actions.undo);
   const hint = tool(hintSign(), actions.hint);
   const whole = tool(wholeSign(), actions.whole);
-  const el = h('div', { class: 'tools', role: 'group' }, modes, undo.button, hint.button, whole.button);
+  // Only on a phone on its side (the styles show it there): the word about the game lies over the grid's edge and
+  // can be put away — this brings it back.
+  const ask = tool(askSign(), actions.ask, 'tool--ask');
+  const el = h('div', { class: 'tools', role: 'group' }, modes, undo.button, hint.button, whole.button, ask.button);
   /** The paints' buttons of the picture open now, and the looks they were made for. */
   let paintButtons: HTMLButtonElement[] = [];
   let paintsFor: readonly PaintLook[] | null = null;
@@ -78,6 +83,7 @@ export function createToolsView(actions: ToolActions): ToolsView {
       undo.label.textContent = d.tools.undo;
       hint.label.textContent = d.tools.hint;
       whole.label.textContent = d.tools.whole;
+      ask.label.textContent = d.tools.ask;
       fill.button.setAttribute('aria-pressed', String(state.mode === 'fill' && !state.paints));
       cross.button.setAttribute('aria-pressed', String(state.mode === 'cross'));
       setPaints(state.paints?.looks ?? null);

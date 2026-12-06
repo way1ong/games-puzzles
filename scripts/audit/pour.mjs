@@ -117,7 +117,7 @@ export async function audit({ browser, origin, axe, fail, shots }) {
         .catch(() => fail(`pour ${label}: no fewest pours beside the player's`));
       await page.keyboard.press('h');
       await page.keyboard.press('h');
-      const fresh = page.locator('.tools:not(.tools--stuck) .tool').last();
+      const fresh = page.locator('.tools:not(.tools--choices) .tool').last();
       await fresh.click();
       if (!(await fresh.evaluate((b) => b.classList.contains('is-ready')))) fail(`pour ${label}: "New game" did not ask once more`);
       await check(page, `${label} free play, new game asked`);
