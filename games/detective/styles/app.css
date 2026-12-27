@@ -4,8 +4,8 @@
   display: flex;
   flex-direction: column;
   gap: 0.75rem;
-  min-height: 100vh;
-  min-height: 100dvh;
+  /* The height of the screen: shared/styles/ui.css, --screen-h. */
+  min-height: var(--screen-h, 100vh);
   max-width: 40rem;
   margin: 0 auto;
   padding: max(0.5rem, env(safe-area-inset-top)) max(0.75rem, env(safe-area-inset-right))
@@ -320,8 +320,7 @@
   display: flex;
   flex: 1;
   flex-direction: column;
-  min-height: min(24rem, 62vh);
-  min-height: min(24rem, 62dvh);
+  min-height: min(24rem, calc(var(--screen-h, 100vh) * 0.62));
   overflow: hidden;
   border: 3px solid var(--frame);
   border-radius: 0.75rem;
@@ -964,8 +963,13 @@
     /* Looking over the room: the room on the left as tall as the screen; back, the case's name and the menu,
        what to look for, the words about the last find and the list on the right — the list scrolls by itself,
        the page never does. */
+    /* Lying, the height is what limits the room (the drawing is 3 : 2): the room takes the whole height and is as
+       wide as that height shows it whole; its count and size buttons stand in a narrow strip at its side, not
+       under it; the list takes the width that is left, within limits (decision of 01.12). */
     .app--search {
-      --side: clamp(14rem, 34vw, 19rem);
+      --strip: 3.5rem;
+      --room-w: calc((var(--screen-h, 100vh) - 0.75rem - 6px) * 1.5 + var(--strip) + 6px);
+      --side: clamp(11rem, calc(100vw - var(--room-w) - 2.25rem), 19rem);
       display: grid;
       grid-template-areas:
         'room top'
@@ -973,8 +977,7 @@
       grid-template-columns: minmax(0, 1fr) var(--side);
       grid-template-rows: auto minmax(0, 1fr);
       gap: 0.375rem 0.75rem;
-      height: 100vh;
-      height: 100dvh;
+      height: var(--screen-h, 100vh);
       max-width: none;
     }
 
@@ -989,7 +992,57 @@
 
     .app--search .room {
       grid-area: room;
+      flex-direction: row;
       min-height: 0;
+    }
+
+    /* The strip: the count reads upwards along it, the two size buttons stand one over the other. */
+    .app--search .room__bar {
+      flex: none;
+      flex-direction: column;
+      flex-wrap: nowrap;
+      justify-content: space-between;
+      width: var(--strip);
+      padding: 0.5rem 0.25rem 0.25rem;
+      border-top: 0;
+      border-left: 3px solid var(--frame);
+    }
+
+    .app--search .room__count {
+      font-size: 0.875rem;
+      white-space: nowrap;
+      writing-mode: vertical-rl;
+      transform: rotate(180deg);
+    }
+
+    .app--search .room__zoom {
+      flex-direction: column;
+    }
+
+    /* A narrow side: the case's name and the list's heading are left to screen readers (the back and menu buttons
+       and "Hint" keep their places), the words about the last find are a little smaller. */
+    @media (max-width: 52rem) {
+      .app--search > .top {
+        justify-content: space-between;
+      }
+
+      .app--search > .top .top__name,
+      .app--search .panel__title {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+        white-space: nowrap;
+      }
+
+      .app--search .panel__head .btn {
+        flex: 1;
+      }
+
+      .app--search .panel .status {
+        font-size: 0.875rem;
+      }
     }
 
     /* The list scrolls inside the side; the head above it and, once all is found, the way on below it stay in

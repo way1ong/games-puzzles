@@ -21,3 +21,14 @@ html.big .app {
 .app:has(> .content > .play) {
   height: 100%;
 }
+
+/* A phone on its side: the game counts every pixel of the height (styles/app.css: its board is as tall as the screen
+   less these edges), so the same top and bottom edges here. */
+@media (orientation: landscape) and (min-width: 36rem) and (max-height: 29.99rem) {
+  @container app (min-width: 26rem) {
+    .app,
+    html.big .app {
+      padding-block: max(0.375rem, env(safe-area-inset-top)) max(0.375rem, env(safe-area-inset-bottom));
+    }
+  }
+}

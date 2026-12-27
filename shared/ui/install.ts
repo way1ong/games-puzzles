@@ -3,6 +3,8 @@
 // installed or is not on its own page (a test page, another site's frame). The browser never shows its
 // banner by itself: the player chooses in the menu.
 import { isGamePage } from './offline.ts';
+import { installed } from './installed.ts';
+import { keepFiles } from './keep-files.ts';
 
 interface InstallPrompt extends Event {
   prompt(): Promise<void>;
@@ -20,12 +22,9 @@ export function watchInstall(): void {
   });
   window.addEventListener('appinstalled', () => {
     offer = null;
+    // installed just now: its files are to stay
+    keepFiles();
   });
-}
-
-function installed(): boolean {
-  const standalone = (navigator as Navigator & { standalone?: boolean }).standalone === true;
-  return standalone || window.matchMedia('(display-mode: standalone)').matches;
 }
 
 function apple(): boolean {

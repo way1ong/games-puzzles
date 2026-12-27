@@ -76,7 +76,8 @@
     "cross": "X jel",
     "undo": "Visszavonás",
     "hint": "Tipp",
-    "whole": "Egész kép"
+    "whole": "Egész kép",
+    "ask": "Tipp"
   },
   "hint": {
     "row": "{n}. sor",

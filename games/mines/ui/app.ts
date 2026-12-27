@@ -45,6 +45,7 @@ import * as store from './storage.ts';
 import type { Settings } from './storage.ts';
 import { clockText } from './time.ts';
 import { createToolsView, type Mode } from './tools-view.ts';
+import { sideNote } from '../../../shared/ui/side-note.ts';
 import { cellLabel, hintText } from './words.ts';
 
 /** How often the shown time is updated, ms. */
@@ -116,7 +117,9 @@ export function startApp(root: HTMLElement): void {
   const note = h('div', { class: 'note' }, noteText, noteActions);
   const board = createBoardView({ tap: onTap, hold: onHold, viewChanged, measured: render });
   const stage = h('div', { class: 'stage' }, board.el);
-  const tools = createToolsView({ mode: setMode, hint: askHint, fresh: () => newField(), whole: toggleWhole, restart: restartField, undo: undoBoom });
+  // On a phone on its side the word lies over the field's edge: it can be put away and asked back.
+  const noteManners = sideNote(note, () => d.app.close);
+  const tools = createToolsView({ mode: setMode, hint: askHint, fresh: () => newField(), whole: toggleWhole, restart: restartField, undo: undoBoom, ask: askNote });
   const playView = h('div', { class: 'play' }, info, stage, note, tools.el);
 
   backBtn.addEventListener('click', goBack);
@@ -421,6 +424,7 @@ export function startApp(root: HTMLElement): void {
       }),
     );
     note.classList.toggle('is-empty', !now);
+    noteManners.drawn(now?.text ?? '');
     playView.classList.toggle('is-done', !!g?.done);
     tools.el.hidden = !!g?.done;
     tools.render(
@@ -435,6 +439,14 @@ export function startApp(root: HTMLElement): void {
       d,
     );
     noteByKeys();
+    noteManners.keepClear(board.el.querySelectorAll('.is-hint-safe, .is-hint-mine, .is-hint-from, .is-boom'));
+  }
+
+  /** The "?" tool: the word that was put away comes back; with nothing to say — how to play. */
+  function askNote(): void {
+    if (!noteNow()) message = game?.field ? t().tip : d.game.tipPlayer;
+    noteManners.show();
+    render();
   }
 
   // ---------- moves ----------

@@ -30,3 +30,6 @@ export const restartSign = (): SVGSVGElement => sign('<path d="M5 12a7 7 0 1 0 2
 export const undoSign = (): SVGSVGElement => sign('<path d="M9 7 4.5 11.5 9 16"/><path d="M5 11.5h9a5 5 0 0 1 0 10h-3"/>');
 
 export const checkSign = (): SVGSVGElement => sign('<path d="M5 12.5l4.5 4.5L19 7.5"/>');
+
+/** A question mark in a ring: bring the game's word back (a phone on its side). */
+export const askSign = (): SVGSVGElement => sign('<circle cx="12" cy="12" r="8.5"/><path d="M9.6 9.6a2.5 2.5 0 1 1 3.6 2.3c-.8.4-1.2 1-1.2 1.9"/><path d="M12 16.8v.2"/>');

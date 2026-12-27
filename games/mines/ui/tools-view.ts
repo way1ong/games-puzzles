@@ -6,7 +6,7 @@
 import { h } from '../../../shared/ui/dom.ts';
 import type { AfterMine } from '../config.ts';
 import type { Dict } from './i18n.ts';
-import { flagSign, hintSign, newSign, openSign, restartSign, undoSign, wholeSign } from './icons.ts';
+import { askSign, checkSign, flagSign, hintSign, newSign, openSign, restartSign, undoSign, wholeSign } from './icons.ts';
 
 export type Mode = 'open' | 'flag';
 
@@ -17,6 +17,8 @@ export interface ToolActions {
   whole(): void;
   restart(): void;
   undo(): void;
+  /** Bring the game's word back (a phone on its side, where the word can be put away). */
+  ask(): void;
 }
 
 export interface ToolsState {
@@ -50,9 +52,16 @@ export function createToolsView(actions: ToolActions): ToolsView {
   const restart = tool(restartSign(), actions.restart, 'tool--main');
   const undo = tool(undoSign(), actions.undo, 'tool--main');
   const hint = tool(hintSign(), actions.hint);
+  // "Do it" has its own sign: on a phone on its side the tools show signs only, and the word alone would not be seen
+  const doSign = checkSign();
+  doSign.classList.add('sign--ready');
+  hint.button.prepend(doSign);
   const fresh = tool(newSign(), actions.fresh);
   const whole = tool(wholeSign(), actions.whole);
-  const el = h('div', { class: 'tools', role: 'group' }, modes, restart.button, undo.button, hint.button, fresh.button, whole.button);
+  // Only on a phone on its side (the styles show it there): the word about the game lies over the field's edge and
+  // can be put away — this brings it back.
+  const ask = tool(askSign(), actions.ask, 'tool--ask');
+  const el = h('div', { class: 'tools', role: 'group' }, modes, restart.button, undo.button, hint.button, fresh.button, whole.button, ask.button);
 
   return {
     el,
@@ -66,6 +75,7 @@ export function createToolsView(actions: ToolActions): ToolsView {
       hint.label.textContent = state.hintReady ? d.tools.doHint : d.tools.hint;
       fresh.label.textContent = d.tools.new;
       whole.label.textContent = d.tools.whole;
+      ask.label.textContent = d.tools.ask;
       open.button.setAttribute('aria-pressed', String(state.mode === 'open'));
       flag.button.setAttribute('aria-pressed', String(state.mode === 'flag'));
       const boom = state.boom !== null;
@@ -77,6 +87,7 @@ export function createToolsView(actions: ToolActions): ToolsView {
       fresh.button.hidden = !state.fresh;
       whole.button.hidden = boom || !state.zoomable;
       whole.button.setAttribute('aria-pressed', String(state.whole));
+      ask.button.hidden = boom;
       el.classList.toggle('is-boom', boom);
       el.dataset.count = String(boom ? 1 + Number(state.fresh) : 1 + Number(state.fresh) + Number(state.zoomable));
     },

@@ -110,7 +110,8 @@
     "picture": "Kép",
     "zoom": "Nagyítás",
     "whole": "Egész tábla",
-    "new": "Új"
+    "new": "Új",
+    "ask": "Tipp"
   },
   "tray": {
     "label": "A darabok tálcája",

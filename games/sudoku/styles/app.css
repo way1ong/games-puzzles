@@ -4,8 +4,7 @@
   display: flex;
   flex-direction: column;
   gap: 0.5rem;
-  min-height: 100vh;
-  min-height: 100dvh;
+  min-height: var(--screen-h, 100vh);
   max-width: 32rem;
   margin: 0 auto;
   padding: max(0.5rem, env(safe-area-inset-top)) max(0.75rem, env(safe-area-inset-right))
@@ -592,13 +591,12 @@ html.big .pad__btn {
    digits (three by three) on the right. */
 @media (min-width: 48rem) and (min-height: 30rem) and (min-aspect-ratio: 4/3) {
   .app {
-    height: 100vh;
-    height: 100dvh;
-    max-width: calc(100dvh + 22rem);
+    height: var(--screen-h, 100vh);
+    max-width: calc(var(--screen-h, 100vh) + 22rem);
   }
 
   html.big .app {
-    max-width: calc(100dvh + 24rem);
+    max-width: calc(var(--screen-h, 100vh) + 24rem);
   }
 
   .play {
@@ -688,8 +686,7 @@ html.big .pad__btn {
       grid-template-columns: minmax(0, 1fr) var(--right);
       grid-template-rows: auto auto auto minmax(min-content, 1fr);
       gap: 0.375rem 1rem;
-      height: 100vh;
-      height: 100dvh;
+      height: var(--screen-h, 100vh);
     }
 
     .app:has(> .content > .play) > .top {

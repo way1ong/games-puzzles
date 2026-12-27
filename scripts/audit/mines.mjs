@@ -45,10 +45,12 @@ function inspectMines(least) {
         break;
       }
     }
-    // the board does not reach under the note or the tools
+    // the board does not reach under the note or the tools (on a phone on its side the note lies over the field's edge
+    // on purpose — it wears its cross there; what it must not cover is checked with the hint, below)
     for (const sel of ['.note', '.tools']) {
       const el = document.querySelector(sel);
       if (!shown(el)) continue;
+      if (sel === '.note' && getComputedStyle(el.querySelector('.note__close')).display !== 'none') continue;
       const r = el.getBoundingClientRect();
       const overlap = Math.min(b.right, r.right) - Math.max(b.left, r.left) > 1 && Math.min(b.bottom, r.bottom) - Math.max(b.top, r.top) > 1;
       if (overlap && getComputedStyle(el).visibility !== 'hidden') out.push(`the board lies under ${sel}`);
@@ -229,6 +231,26 @@ export async function audit({ browser, origin, axe, fail, shots }) {
     await side('easy, how to play');
     await page.keyboard.press('h');
     await side('hint');
+    // the word lies over the field's edge: never over what the hint marks; its cross puts it away, "?" brings it back
+    const word = async () =>
+      page.evaluate(() => {
+        const note = document.querySelector('.note');
+        const seen = note.getClientRects().length > 0 && getComputedStyle(note).visibility !== 'hidden';
+        const box = note.getBoundingClientRect();
+        const marked = [...document.querySelectorAll('.board .is-hint-safe, .board .is-hint-mine, .board .is-hint-from')];
+        const covered = seen && marked.some((c) => { const r = c.getBoundingClientRect(); return Math.min(box.right, r.right) - Math.max(box.left, r.left) > 1 && Math.min(box.bottom, r.bottom) - Math.max(box.top, r.top) > 1; });
+        return { seen, covered, marked: marked.length, text: note.querySelector('.note__text').textContent.trim() };
+      });
+    const said = await word();
+    if (!said.seen || !said.text) fail(`mines ${label}: the hint's word is not seen`);
+    if (!said.marked) fail(`mines ${label}: the hint marks nothing`);
+    if (said.covered) fail(`mines ${label}: the word covers a cell the hint marks`);
+    await page.locator('.note__close').click();
+    if ((await word()).seen) fail(`mines ${label}: the cross does not put the word away`);
+    await check(page, `${label} the word put away`);
+    await page.locator('.tool--ask').click();
+    const back = await word();
+    if (!back.seen || back.text !== said.text) fail(`mines ${label}: "?" does not bring the word back`);
     await openField(page, 'hard');
     await side('hard');
     await shot(page, `side-${width}x${height}`);

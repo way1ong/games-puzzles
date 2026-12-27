@@ -5,8 +5,7 @@
   display: flex;
   flex-direction: column;
   gap: 0.5rem;
-  min-height: 100vh;
-  min-height: 100dvh;
+  min-height: var(--screen-h, 100vh);
   max-width: 36rem;
   margin: 0 auto;
   padding: max(0.5rem, env(safe-area-inset-top)) max(0.5rem, env(safe-area-inset-right))
@@ -22,8 +21,7 @@ html.big .app {
 
 /* A game fills the screen's height: the board takes what the rest leaves. */
 .app:has(> .content > .play) {
-  height: 100vh;
-  height: 100dvh;
+  height: var(--screen-h, 100vh);
 }
 
 /* ---------- top: back, name, menu ---------- */
@@ -232,8 +230,7 @@ html.big .app {
   flex: 1;
   place-items: center;
   /* with very large text the rest takes much of the screen: the board keeps a playable size, the page scrolls */
-  min-height: min(50vh, 100vw);
-  min-height: min(50dvh, 100vw);
+  min-height: min(calc(var(--screen-h, 100vh) * 0.5), 100vw);
   container-type: size;
 }
 

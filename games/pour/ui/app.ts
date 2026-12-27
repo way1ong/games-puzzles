@@ -99,9 +99,14 @@ export function startApp(root: HTMLElement): void {
   const note = h('div', { class: 'note' }, noteText, noteActions);
   const shelf = createShelfView({ tap: onTap, put: putDown });
   const tools = createToolsView({ undo: undoPour, hint: askHint, extra: oneMore, again: startOver, newGame: askNew });
-  /** A dead end's choices, in the buttons' place. */
-  const stuckTools = h('div', { class: 'tools tools--stuck', role: 'group' });
-  const playView = h('div', { class: 'play' }, info, shelf.el, note, tools.el, stuckTools);
+  /** A dead end's choices, or the end's way on, in the buttons' place. */
+  const choiceTools = h('div', { class: 'tools tools--choices', role: 'group' });
+  /**
+   * The buttons' place: the buttons and the choices in one cell. The buttons keep their room, unseen, while the
+   * choices stand there, so the shelf above keeps one size in every state (decision of 01.12).
+   */
+  const toolsArea = h('div', { class: 'tools-area' }, tools.el, choiceTools);
+  const playView = h('div', { class: 'play' }, info, shelf.el, note, toolsArea);
 
   backBtn.addEventListener('click', () => closeRoute(''));
   menuBtn.addEventListener('click', openMenu);
@@ -334,8 +339,9 @@ export function startApp(root: HTMLElement): void {
   }
 
   function noteContent(g: PourPlay): { text: string; actions: NoteAction[] } {
-    if (g.done) return { text: d.game.won, actions: endActions() };
-    // a dead end's choices stand in the buttons' place (as after a mine in Mines): the note keeps its one height
+    // the end's way on and a dead end's choices stand in the buttons' place (as after a mine in Mines): the note keeps
+    // its one height
+    if (g.done) return { text: d.game.won, actions: [] };
     if (stuck) return { text: stuckText(), actions: [] };
     if (message) return { text: message, actions: [] };
     if (!tipDone) return { text: up === null ? d.game.tip : d.game.lifted, actions: [] };
@@ -393,12 +399,12 @@ export function startApp(root: HTMLElement): void {
     poured = null;
     const left = helpLeft(g, rule());
     tools.render(d, { undoLeft: left.undo, hintsLeft: left.hints, extraLeft: left.extra, hintReady: !!shownHint, newGame: g.way === 'free', newArmed: armed === 'new' });
-    const choices = stuck && !g.done ? stuckActions() : [];
-    tools.el.hidden = g.done || choices.length > 0;
-    stuckTools.hidden = !choices.length;
-    stuckTools.setAttribute('aria-label', d.game.stuck);
-    stuckTools.style.setProperty('--n', String(choices.length));
-    stuckTools.replaceChildren(
+    const choices = g.done ? endActions() : stuck ? stuckActions() : [];
+    tools.el.classList.toggle('is-off', g.done || choices.length > 0);
+    choiceTools.hidden = !choices.length;
+    choiceTools.setAttribute('aria-label', g.done ? d.end.title : d.game.stuck);
+    choiceTools.style.setProperty('--n', String(choices.length));
+    choiceTools.replaceChildren(
       ...choices.map((a, i) => {
         const b = h('button', { class: `tool${i === 0 ? ' tool--main' : ''}`, type: 'button' }, h('span', { class: 'tool__label' }, a.label));
         b.addEventListener('click', a.run);

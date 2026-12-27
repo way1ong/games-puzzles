@@ -4,26 +4,12 @@
   display: flex;
   flex-direction: column;
   gap: 0.5rem;
-  /* As tall as the smallest screen the browser can show (svh), not the "current" one (dvh), and never taller than
-     what the player really sees (--seen-h, shared/ui/steady.ts): on a phone the game opened as an installed app
-     was laid out taller than what is seen, and the page scrolled by itself (29.11). */
+  /* The height of the screen: shared/styles/ui.css, --screen-h. */
   min-height: var(--screen-h, 100vh);
   max-width: 32rem;
   margin: 0 auto;
   padding: max(0.5rem, env(safe-area-inset-top)) max(0.75rem, env(safe-area-inset-right))
     max(0.75rem, env(safe-area-inset-bottom)) max(0.75rem, env(safe-area-inset-left));
-}
-
-@supports (height: 100svh) {
-  .app {
-    --screen-h: min(100svh, var(--seen-h, 100svh));
-  }
-}
-
-/* The game fits the screen (shared/ui/steady.ts): one finger does not scroll the page, two still zoom. */
-html.steady,
-html.steady body {
-  touch-action: pinch-zoom;
 }
 
 html.big .app {

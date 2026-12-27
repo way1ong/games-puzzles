@@ -110,7 +110,8 @@
     "picture": "Picture",
     "zoom": "Zoom in",
     "whole": "Whole board",
-    "new": "New"
+    "new": "New",
+    "ask": "Tip"
   },
   "tray": {
     "label": "Tray of pieces",

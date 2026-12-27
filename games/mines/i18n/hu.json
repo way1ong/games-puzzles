@@ -131,7 +131,8 @@
     "new": "Új tábla",
     "whole": "Egész tábla",
     "restart": "Újrakezdés",
-    "undoMove": "Lépés vissza"
+    "undoMove": "Lépés vissza",
+    "ask": "Tipp"
   },
   "cell": {
     "label": "{row}. sor, {col}. oszlop: {state}",
